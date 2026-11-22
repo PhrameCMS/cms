@@ -47,4 +47,4 @@ Every PHP module repository MUST define these exact Composer scripts once scaffo
 In addition, `.github/workflows/ci.yml` automatically enforces across all repositories:
 - **Gitleaks** secret scanning on every push and PR
 - **`composer audit`** dependency vulnerability checking
-- **Differential Infection Mutation Testing** (`--git-diff-lines` with `pcov`, min MSI 70%) whenever `infection.json.dist` and `src/*.php` exist
+- **Infection Mutation Testing** (`pcov`, min MSI 70%) whenever `infection.json.dist` and `src/*.php` exist: **differential (`--git-diff-lines`) on PRs** for fast feedback, and the **full suite on merge (`push` to `main`)**
