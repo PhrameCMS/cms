@@ -36,10 +36,15 @@ PhrameCMS is structured so autonomous coding agents can reliably build, verify, 
 - **Opt-In Auto-Merge (`agent/auto-merge`)**: Only allowed for explicitly tagged low-risk tasks (e.g., docs, pure test additions, formatting, non-security chores) AFTER Forgejo Actions CI is green and `@ai-reviewer` posts `APPROVED`.
 - **Never Auto-Merge**: Any `kind/contract` issue, security/auth/RBAC code (`phramecms/user`), or anything tagged `human/decision`.
 
-## 6. Standardized `composer.json` Scripts
-Every code repository MUST define these exact Composer scripts once scaffolded:
+## 6. Standardized `composer.json` Scripts & CI Gates
+Every PHP module repository MUST define these exact Composer scripts once scaffolded:
 - `composer lint` — PHP syntax check across `src/` and `tests/`
-- `composer stan` — PHPStan static analysis (max level)
-- `composer cs:check` / `composer cs:fix` — PER-CS code style
+- `composer stan` — PHPStan max level (`treatPhpDocTypesAsCertain: false`, `reportUnmatchedIgnoredErrors: true`, plus `spaze/phpstan-disallowed-calls` banning dangerous/weak calls like `eval`, `exec`, `shell_exec`, `unserialize`, `md5`, `sha1`, `rand`, `extract`, `var_dump`)
+- `composer cs:check` / `composer cs:fix` — PER-CS + strict PHP-CS-Fixer rules (`declare_strict_types`, `strict_comparison`, `strict_param`, `no_unused_imports`)
 - `composer test` — PHPUnit test suite (must pass with zero external DB services)
 - `composer check` — runs `@lint`, `@stan`, `@cs:check`, and `@test`
+
+In addition, `.github/workflows/ci.yml` automatically enforces across all repositories:
+- **Gitleaks** secret scanning on every push and PR
+- **`composer audit`** dependency vulnerability checking
+- **Differential Infection Mutation Testing** (`--git-diff-lines` with `pcov`, min MSI 70%) whenever `infection.json.dist` and `src/*.php` exist
