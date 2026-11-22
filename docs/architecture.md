@@ -1,0 +1,42 @@
+# PhrameCMS — Architecture Overview
+
+## 1. Design Goals
+- **AI-First**: Every content and configuration mutation is exposed through self-describing, JSON-Schema-validated, permission-checked, auditable **Operations** supporting `dry_run` previews and rollback.
+- **Plug-and-Play Headless API**: Defining an entity type, bundle, or Drupal-style field immediately updates REST/JSON:API routes, OpenAPI 3.1 specs, MCP tools/resources, and CLI introspection.
+- **Micro-Kernel Modularity**: `phramecms/core` contains zero CMS business logic; every capability (DB, Config, Routing, Entity/Fields, Users/Auth, API, MCP, CLI) is a standalone Composer module.
+
+## 2. Dependency Waves
+
+```
+Wave 0: core
+Wave 1: database  |  config (optional -> database)  |  routing
+Wave 2: user (-> core, database, opt routing)  |  entity (-> core, database, config)
+Wave 3: api (-> core, routing, entity, config, opt user)
+        mcp (-> core, opt user, opt routing)
+        cli (-> core)
+Wave 4: cms (wires all modules + E2E integration tests)
+```
+
+## 3. Centralized Operation Pipeline (Core)
+All interface modules (`api`, `mcp`, `cli`) are **thin adapters** calling `Phrame\Core\Operation\OperationBus::execute(OperationRequest $request)`:
+1. Resolve `OperationInterface` by name (`entity.create`, `config.import`, `field_instance.attach`, ...).
+2. Enforce authorization via `PolicyEnforcerInterface` using `ExecutionContext::actor` (`human` or `agent` with explicit scopes).
+3. Validate input against `OperationInterface::inputSchema()` via `SchemaValidatorInterface`.
+4. Deduplicate retries if `idempotencyKey` is supplied.
+5. Execute in `dryRun` mode (structured diff preview, zero side effects) or live mode.
+6. Emit immutable `AuditRecord` via `AuditLoggerInterface`.
+
+## 4. Early `0.x` Forgejo VCS Composer Pattern
+During `0.x`, every module resolves sibling `phramecms/*` packages directly from Forgejo public HTTPS VCS URLs (so CI and standalone checkouts require zero SSH keys or Packagist publishing):
+
+```json
+{
+  "repositories": [
+    { "type": "vcs", "url": "https://git.itsup.dk/PhrameCMS/core.git" }
+  ],
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}
+```
+
+In local multi-repo development inside `cms/`, Composer `path` repositories (`../*`) may be used for instant cross-repo iteration.

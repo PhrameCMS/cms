@@ -1,0 +1,40 @@
+# Autonomous Agentic Development Workflow
+
+PhrameCMS is structured so autonomous coding agents can reliably build, verify, and propose changes across all 10 repositories with minimal coordination friction.
+
+## 1. Source of Truth
+- **Issues & Dependencies**: Tracked exclusively in Forgejo under `https://git.itsup.dk/org/PhrameCMS` using native Forgejo cross-repo issue dependencies.
+- **Contracts**: Public interfaces, DTOs, and JSON Schemas are specified in `kind/contract` issues and locked per wave before downstream modules implement against them.
+
+## 2. Org-Wide Label State Machine
+
+| Scope | Labels | Meaning |
+| :--- | :--- | :--- |
+| **Status** (exclusive) | `status/draft`, `status/ready`, `status/in-progress`, `status/in-review`, `status/blocked` | Lifecycle state of an issue |
+| **Autonomy** | `agent/autonomous`, `agent/auto-merge`, `human/decision` | Who may execute and whether low-risk auto-merge is permitted |
+| **Kind** (exclusive) | `kind/contract`, `kind/feature`, `kind/test`, `kind/infra`, `kind/docs` | Work classification |
+| **Wave** (exclusive) | `wave/0-core`, `wave/1-infra`, `wave/2-domain`, `wave/3-interfaces`, `wave/4-integration` | Dependency sequencing wave |
+
+## 3. Autonomous Agent Loop
+1. **Select**: Query open issues labeled `status/ready` + `agent/autonomous` that have **zero open Forgejo dependencies** and do NOT have `human/decision`.
+2. **Claim**: Switch label to `status/in-progress` and comment with agent identifier + branch name.
+3. **Implement**:
+   - Create branch from `main`: `<type>/issue-<id>-<short-slug>` (e.g., `feat/issue-3-operation-bus`).
+   - Strictly respect the repository's `AGENTS.md` scope and non-goals.
+   - Implement code and all required unit/edge-case tests.
+4. **Verify**: Run `composer check` locally (`php -l`, PHPStan max, PER-CS check, PHPUnit). Fix all warnings/errors before pushing.
+5. **Open PR**: Push branch, open a Pull Request targeting `main` with `Closes #<id>` and a summary of verification output. Switch issue label to `status/in-review`.
+6. **Wait for CI**: Confirm `.forgejo/workflows/ci.yml` passes on `itsup-runner-1`.
+
+## 4. Merge Policy
+- **Default (Human Merge)**: All PRs wait in `status/in-review` for human review and squash-merge.
+- **Opt-In Auto-Merge (`agent/auto-merge`)**: Only allowed for explicitly tagged low-risk tasks (e.g., docs, pure test additions, formatting, non-security chores) AFTER Forgejo Actions CI is green and an independent review check confirms strict adherence to acceptance criteria.
+- **Never Auto-Merge**: Any `kind/contract` issue, security/auth/RBAC code (`phramecms/user`), or anything tagged `human/decision`.
+
+## 5. Standardized `composer.json` Scripts
+Every code repository MUST define these exact Composer scripts once scaffolded:
+- `composer lint` — PHP syntax check across `src/` and `tests/`
+- `composer stan` — PHPStan static analysis (max level)
+- `composer cs:check` / `composer cs:fix` — PER-CS code style
+- `composer test` — PHPUnit test suite (must pass with zero external DB services)
+- `composer check` — runs `@lint`, `@stan`, `@cs:check`, and `@test`
