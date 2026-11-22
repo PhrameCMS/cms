@@ -1,15 +1,17 @@
 # PhrameCMS (`phramecms/cms`)
 
-Starter distribution, multi-repo integration workspace, architecture documentation, and end-to-end test suite for **PhrameCMS** — an AI-first, API-native, micro-kernel modular PHP 8.5 CMS.
+Composer **metapackage** (`"type": "metapackage"`) and ecosystem architecture documentation for **PhrameCMS** — an AI-first, API-native, micro-kernel modular PHP 8.5 CMS.
+
+Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of official PhrameCMS modules (`database`, `config`, `routing`, `entity`, `user`, `api`, `mcp`, `cli`) with compatible version constraints.
 
 ## What Lives Here
 
-- **Starter Application Entrypoints**: `public/index.php` (HTTP/API/MCP) and `bin/phrame` (CLI & MCP stdio).
-- **Module Composition**: Wires `phramecms/core` and official modules together via Composer (`path` repositories for local sibling checkouts, Forgejo VCS/package registry for standalone installs).
-- **Architecture & RFCs**: Cross-cutting design specifications, module contract standards, and autonomous agentic development conventions.
-- **Cross-Module E2E Test Suite**: Verifies that `core`, `database`, `config`, `routing`, `entity`, `user`, `api`, `mcp`, and `cli` work seamlessly together.
+- **`composer.json` (Metapackage)**: Declares the curated bundle of official `phramecms/*` packages (no application entrypoints or library source code).
+- **Ecosystem Docs (`docs/`)**:
+  - [Architecture Overview](docs/architecture.md)
+  - [Autonomous Agentic Development Workflow](docs/agentic-workflow.md)
 
-## Module Ecosystem
+## Included Modules
 
 | Repository | Composer Package | Role |
 | :--- | :--- | :--- |

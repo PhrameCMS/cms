@@ -14,7 +14,7 @@ Wave 2: user (-> core, database, opt routing)  |  entity (-> core, database, con
 Wave 3: api (-> core, routing, entity, config, opt user)
         mcp (-> core, opt user, opt routing)
         cli (-> core)
-Wave 4: cms (wires all modules + E2E integration tests)
+Wave 4: cms (Composer metapackage pinning all official modules) + starter project / E2E suite
 ```
 
 ## 3. Centralized Operation Pipeline (Core)
