@@ -26,12 +26,17 @@ PhrameCMS is structured so autonomous coding agents can reliably build, verify, 
 5. **Open PR**: Push branch, open a Pull Request targeting `main` with `Closes #<id>` and a summary of verification output. Switch issue label to `status/in-review`.
 6. **Wait for CI**: Confirm `.github/workflows/ci.yml` passes on `itsup-runner-1` (and GitHub Actions if mirrored).
 
-## 4. Merge Policy
+## 4. AI Code Review, Pushback & Stop Conditions
+- **Independent Review**: PRs are reviewed by `@ai-reviewer` using a strict severity rubric (`Critical`, `High`, `Medium`, `Low`, `Nitpick`). Only `Critical`, `High`, and `Medium` findings may block approval (`REQUEST_CHANGES`).
+- **No Blind Nitpick Churn**: Coding agents MUST NOT churn code for `Low` or `Nitpick` items, and SHOULD push back with concrete technical counter-arguments on the PR when a requested change is unnecessary or out of scope.
+- **Hard Stop / Human Escalation**: Review loops are capped at **3 rounds max** (or stop immediately on a disputed finding deadlock or scope/contract conflict). On escalation, the issue is labeled `status/blocked` + `human/decision` and handed to a human developer.
+
+## 5. Merge Policy
 - **Default (Human Merge)**: All PRs wait in `status/in-review` for human review and squash-merge.
-- **Opt-In Auto-Merge (`agent/auto-merge`)**: Only allowed for explicitly tagged low-risk tasks (e.g., docs, pure test additions, formatting, non-security chores) AFTER Forgejo Actions CI is green and an independent review check confirms strict adherence to acceptance criteria.
+- **Opt-In Auto-Merge (`agent/auto-merge`)**: Only allowed for explicitly tagged low-risk tasks (e.g., docs, pure test additions, formatting, non-security chores) AFTER Forgejo Actions CI is green and `@ai-reviewer` posts `APPROVED`.
 - **Never Auto-Merge**: Any `kind/contract` issue, security/auth/RBAC code (`phramecms/user`), or anything tagged `human/decision`.
 
-## 5. Standardized `composer.json` Scripts
+## 6. Standardized `composer.json` Scripts
 Every code repository MUST define these exact Composer scripts once scaffolded:
 - `composer lint` — PHP syntax check across `src/` and `tests/`
 - `composer stan` — PHPStan static analysis (max level)
