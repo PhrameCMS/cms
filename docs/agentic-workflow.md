@@ -24,7 +24,7 @@ PhrameCMS is structured so autonomous coding agents can reliably build, verify, 
    - Implement code and all required unit/edge-case tests.
 4. **Verify**: Run `composer check` locally (`php -l`, PHPStan max, PER-CS check, PHPUnit). Fix all warnings/errors before pushing.
 5. **Open PR**: Push branch, open a Pull Request targeting `main` with `Closes #<id>` and a summary of verification output. Switch issue label to `status/in-review`.
-6. **Wait for CI**: Confirm `.forgejo/workflows/ci.yml` passes on `itsup-runner-1`.
+6. **Wait for CI**: Confirm `.github/workflows/ci.yml` passes on `itsup-runner-1` (and GitHub Actions if mirrored).
 
 ## 4. Merge Policy
 - **Default (Human Merge)**: All PRs wait in `status/in-review` for human review and squash-merge.
