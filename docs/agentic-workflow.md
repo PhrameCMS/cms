@@ -44,7 +44,7 @@ Every PHP module repository MUST define these exact Composer scripts once scaffo
 - `composer test` — PHPUnit test suite (must pass with zero external DB services)
 - `composer check` — runs `@lint`, `@stan`, `@cs:check`, and `@test`
 
-In addition, `.github/workflows/ci.yml` automatically enforces across all repositories:
+In addition, `.github/workflows/ci.yml` runs inside the pre-baked `git.itsup.dk/phramecms/ci-php:8.5` container image (maintained in `PhrameCMS/.github`, with PHP 8.5, PCOV, PDO drivers, Composer 2, and Node 24) and automatically enforces across all repositories:
 - **Gitleaks** secret scanning on every push and PR
 - **`composer audit`** dependency vulnerability checking
 - **Infection Mutation Testing** (`pcov`, min MSI 70%) whenever `infection.json.dist` and `src/*.php` exist: **differential (`--git-diff-lines`) on PRs** for fast feedback, and the **full suite on merge (`push` to `main`)**
