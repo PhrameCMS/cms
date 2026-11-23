@@ -18,7 +18,7 @@ Wave 4: cms (Composer metapackage pinning all official modules) + starter projec
 ```
 
 ## 3. Centralized Operation Pipeline (Core)
-All interface modules (`api`, `mcp`, `cli`) are **thin adapters** calling `Phrame\Core\Operation\OperationBus::execute(OperationRequest $request)`:
+All interface modules (`api`, `mcp`, `cli`) are **thin adapters** calling `PhrameCms\Core\Operation\OperationBus::execute(OperationRequest $request)`:
 1. Resolve `OperationInterface` by name (`entity.create`, `config.import`, `field_instance.attach`, ...).
 2. Enforce authorization via `PolicyEnforcerInterface` using `ExecutionContext::actor` (`human` or `agent` with explicit scopes).
 3. Validate input against `OperationInterface::inputSchema()` via `SchemaValidatorInterface`.
