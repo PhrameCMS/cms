@@ -1,0 +1,325 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PhrameCms\E2e\Tests\Support;
+
+use Nyholm\Psr7\Factory\Psr17Factory;
+use PhrameCms\Api\ApiModule;
+use PhrameCms\Cli\CliApplication;
+use PhrameCms\Cli\CliModule;
+use PhrameCms\Cli\ExitCode;
+use PhrameCms\Config\ConfigModule;
+use PhrameCms\Config\Contract\ConfigStorageInterface;
+use PhrameCms\Config\Contract\SnapshotStoreInterface;
+use PhrameCms\Config\Storage\DatabaseConfigStorage;
+use PhrameCms\Config\Storage\DatabaseSnapshotStore;
+use PhrameCms\Config\Storage\InMemoryConfigStorage;
+use PhrameCms\Core\Contract\OperationInterface;
+use PhrameCms\Core\Kernel;
+use PhrameCms\Core\Operation\OperationBus;
+use PhrameCms\Core\Operation\OperationRegistry;
+use PhrameCms\Database\Contract\ConnectionInterface;
+use PhrameCms\Database\DatabaseModule;
+use PhrameCms\Entity\EntityModule;
+use PhrameCms\Mcp\McpModule;
+use PhrameCms\Routing\HttpKernel;
+use PhrameCms\Routing\RoutingModule;
+use PhrameCms\User\Contract\AuditRepositoryInterface;
+use PhrameCms\User\UserModule;
+use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
+
+final readonly class E2eHarness
+{
+    public Kernel $kernel;
+    public ConnectionInterface $connection;
+    public OperationBus $operationBus;
+    public OperationRegistry $operationRegistry;
+    public HttpKernel $httpKernel;
+    public CliApplication $cli;
+    public AuditRepositoryInterface $auditRepository;
+    public Psr17Factory $psr17;
+    public InMemoryConfigStorage $syncStorage;
+
+    public function __construct(string $connectionDsn)
+    {
+        $syncStorage = new InMemoryConfigStorage();
+
+        $this->kernel = new Kernel([
+            new DatabaseModule($connectionDsn),
+            new ConfigModule(
+                storage: static fn(ContainerInterface $c): ConfigStorageInterface => new DatabaseConfigStorage(
+                    self::resolveService($c, ConnectionInterface::class),
+                ),
+                snapshotStore: static fn(ContainerInterface $c): SnapshotStoreInterface => new DatabaseSnapshotStore(
+                    self::resolveService($c, ConnectionInterface::class),
+                ),
+                syncStorage: $syncStorage,
+            ),
+            new RoutingModule(),
+            new UserModule(),
+            new EntityModule(),
+            new ApiModule(),
+            new McpModule(auditDefaultLimit: 100),
+            new CliModule(),
+        ]);
+        $this->kernel->boot();
+
+        $container = $this->kernel->container();
+
+        $this->syncStorage = $syncStorage;
+        $this->connection = self::resolveService($container, ConnectionInterface::class);
+        $this->operationBus = self::resolveService($container, OperationBus::class);
+        $this->operationRegistry = self::resolveService($container, OperationRegistry::class);
+        $this->httpKernel = self::resolveService($container, HttpKernel::class);
+        $this->cli = self::resolveService($container, CliApplication::class);
+        $this->auditRepository = self::resolveService($container, AuditRepositoryInterface::class);
+        $this->psr17 = self::resolveService($container, Psr17Factory::class);
+    }
+
+    /**
+     * @param array<string, mixed>|string|null $body
+     * @param array<string, string> $headers
+     */
+    public function httpRequest(
+        string $method,
+        string $uri,
+        ?string $bearerToken = null,
+        array|string|null $body = null,
+        array $headers = [],
+    ): ResponseInterface {
+        $request = $this->psr17->createServerRequest($method, $uri);
+
+        $queryString = parse_url($uri, PHP_URL_QUERY);
+        if (is_string($queryString) && $queryString !== '') {
+            parse_str($queryString, $queryParams);
+            $request = $request->withQueryParams($queryParams);
+        }
+
+        if ($bearerToken !== null) {
+            $request = $request->withHeader('Authorization', 'Bearer ' . $bearerToken);
+        }
+
+        foreach ($headers as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
+
+        if ($body !== null) {
+            $raw = is_array($body) ? json_encode($body, JSON_THROW_ON_ERROR) : $body;
+            if (!$request->hasHeader('Content-Type')) {
+                $request = $request->withHeader('Content-Type', 'application/vnd.api+json');
+            }
+            $request = $request->withBody($this->psr17->createStream($raw));
+        }
+
+        return $this->httpKernel->handle($request);
+    }
+
+    /**
+     * Sends a JSON-RPC 2.0 request to HTTP POST /mcp authenticated with a Bearer token.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return array<string, mixed>
+     */
+    public function mcpRequest(
+        string $method,
+        array $params,
+        ?string $bearerToken,
+        int|string $id = 1,
+    ): array {
+        $payload = [
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'method' => $method,
+            'params' => $params === [] ? (object) [] : $params,
+        ];
+
+        $response = $this->httpRequest(
+            method: 'POST',
+            uri: '/mcp',
+            bearerToken: $bearerToken,
+            body: json_encode($payload, JSON_THROW_ON_ERROR),
+            headers: ['Content-Type' => 'application/json'],
+        );
+
+        if ($response->getStatusCode() !== 200) {
+            throw new RuntimeException(sprintf(
+                'Unexpected HTTP status %d from /mcp: %s',
+                $response->getStatusCode(),
+                (string) $response->getBody(),
+            ));
+        }
+
+        return self::decodeJson($response);
+    }
+
+    /**
+     * Calls an MCP tool via JSON-RPC `tools/call` and decodes its text JSON payload.
+     *
+     * @param array<string, mixed> $arguments
+     *
+     * @return array{isError: bool, payload: array<string, mixed>}
+     */
+    public function mcpCallTool(
+        string $toolName,
+        array $arguments,
+        string $bearerToken,
+        int|string $id = 1,
+    ): array {
+        $rpc = $this->mcpRequest(
+            method: 'tools/call',
+            params: [
+                'name' => $toolName,
+                'arguments' => $arguments === [] ? (object) [] : $arguments,
+            ],
+            bearerToken: $bearerToken,
+            id: $id,
+        );
+
+        $result = self::requireStringMap($rpc['result'] ?? null, 'MCP tools/call result');
+        $isError = $result['isError'] ?? null;
+        if (!is_bool($isError)) {
+            throw new RuntimeException('MCP tools/call result missing boolean "isError".');
+        }
+
+        $content = $result['content'] ?? null;
+        if (!is_array($content) || !isset($content[0]) || !is_array($content[0])) {
+            throw new RuntimeException('MCP tools/call result missing content[0].');
+        }
+
+        $text = $content[0]['text'] ?? null;
+        if (!is_string($text)) {
+            throw new RuntimeException('MCP tools/call content[0] missing string "text".');
+        }
+
+        $decoded = json_decode($text, true, 512, JSON_THROW_ON_ERROR);
+
+        return [
+            'isError' => $isError,
+            'payload' => self::requireStringMap($decoded, 'MCP tool JSON payload'),
+        ];
+    }
+
+    /**
+     * @param list<string> $argv
+     *
+     * @return array{exitCode: ExitCode, stdout: string, stderr: string, json: ?array<string, mixed>}
+     */
+    public function cliRun(array $argv): array
+    {
+        $stdout = fopen('php://memory', 'w+b');
+        $stderr = fopen('php://memory', 'w+b');
+
+        if ($stdout === false || $stderr === false) {
+            throw new RuntimeException('Unable to open php://memory streams for CLI execution.');
+        }
+
+        try {
+            $exitCode = $this->cli->run($argv, $stdout, $stderr);
+            rewind($stdout);
+            rewind($stderr);
+            $stdoutText = stream_get_contents($stdout);
+            $stderrText = stream_get_contents($stderr);
+
+            if (!is_string($stdoutText) || !is_string($stderrText)) {
+                throw new RuntimeException('Failed reading captured CLI output.');
+            }
+
+            $json = null;
+            if (in_array('--json', $argv, true) && trim($stdoutText) !== '') {
+                $decoded = json_decode($stdoutText, true, 512, JSON_THROW_ON_ERROR);
+                $json = self::requireStringMap($decoded, 'CLI --json output');
+            }
+
+            return [
+                'exitCode' => $exitCode,
+                'stdout' => $stdoutText,
+                'stderr' => $stderrText,
+                'json' => $json,
+            ];
+        } finally {
+            fclose($stdout);
+            fclose($stderr);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function decodeJson(ResponseInterface $response): array
+    {
+        $decoded = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+
+        return self::requireStringMap($decoded, 'HTTP JSON response');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function requireStringMap(mixed $value, string $label = 'value'): array
+    {
+        if (!is_array($value)) {
+            throw new RuntimeException(sprintf('Expected %s to be an array, got %s.', $label, get_debug_type($value)));
+        }
+
+        $result = [];
+        foreach ($value as $k => $v) {
+            $result[(string) $k] = $v;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function requireMapList(mixed $value, string $label = 'list'): array
+    {
+        if (!is_array($value)) {
+            throw new RuntimeException(sprintf('Expected %s to be a list, got %s.', $label, get_debug_type($value)));
+        }
+
+        $result = [];
+        foreach ($value as $index => $item) {
+            $result[] = self::requireStringMap($item, sprintf('%s[%s]', $label, (string) $index));
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function registeredOperationNames(): array
+    {
+        return array_values(array_map(
+            static fn(OperationInterface $operation): string => $operation->metadata()->name,
+            $this->operationRegistry->all(),
+        ));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $type
+     *
+     * @return T
+     */
+    private static function resolveService(ContainerInterface $container, string $type): object
+    {
+        $service = $container->get($type);
+        if (!$service instanceof $type) {
+            throw new RuntimeException(sprintf(
+                'Service "%s" must be an instance of %s, got %s.',
+                $type,
+                $type,
+                get_debug_type($service),
+            ));
+        }
+
+        return $service;
+    }
+}

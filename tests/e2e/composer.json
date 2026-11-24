@@ -1,0 +1,86 @@
+{
+    "name": "phramecms/e2e-suite",
+    "description": "Self-contained cross-module end-to-end integration verification suite for PhrameCMS.",
+    "type": "project",
+    "license": "MIT",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "versions": {
+                    "phramecms/cms": "dev-main"
+                }
+            }
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/core.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/database.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/config.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/routing.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/entity.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/user.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/api.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/mcp.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/cli.git"
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "phramecms/cms": "dev-main"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^13.0",
+        "spaze/phpstan-disallowed-calls": "^4.15"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PhrameCms\\E2e\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "lint": "find tests -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l",
+        "stan": "phpstan analyse --memory-limit=512M",
+        "cs:check": "php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "php-cs-fixer fix",
+        "test": "phpunit",
+        "check": [
+            "@lint",
+            "@stan",
+            "@cs:check",
+            "@test"
+        ]
+    }
+}

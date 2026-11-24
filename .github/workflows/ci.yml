@@ -211,3 +211,49 @@ jobs:
             .phpunit.cache
             var/cache/phpstan
           key: ${{ runner.os }}-php85-qa-${{ hashFiles('composer.json', 'phpstan.neon.dist', '.php-cs-fixer.dist.php') }}
+
+  e2e:
+    name: E2E Integration Suite
+    runs-on: ubuntu-latest
+    container:
+      image: git.itsup.dk/phramecms/ci-php:8.5
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify PHP 8.5 & SQLite PDO environment
+        run: |
+          php -v
+          php -m | grep -iE '^(pdo|pdo_sqlite)$'
+          composer --version
+
+      - name: Restore E2E Composer cache
+        id: e2e-composer-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-php85-e2e-composer-${{ hashFiles('composer.json', 'tests/e2e/composer.json') }}
+          restore-keys: |
+            ${{ runner.os }}-php85-e2e-composer-
+
+      - name: Validate & Install E2E dependencies
+        run: |
+          composer --working-dir=tests/e2e validate --strict --no-check-publish
+          composer --working-dir=tests/e2e install --no-interaction --prefer-dist --no-progress
+
+      - name: Audit E2E Composer dependencies
+        run: composer --working-dir=tests/e2e audit --no-interaction --abandoned=report
+
+      - name: Run E2E quality & PHPUnit suite
+        run: composer --working-dir=tests/e2e check
+
+      - name: Save E2E Composer cache
+        if: github.ref == 'refs/heads/main' && steps.e2e-composer-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-php85-e2e-composer-${{ hashFiles('composer.json', 'tests/e2e/composer.json') }}
