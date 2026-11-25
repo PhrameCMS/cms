@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PhrameCms\E2e\Tests;
 
+use PhrameCms\Admin\AdminModule;
 use PhrameCms\Api\ApiModule;
 use PhrameCms\Cli\CliModule;
 use PhrameCms\Cli\ExitCode;
@@ -53,7 +54,7 @@ final class EcosystemE2eTest extends TestCase
         }
 
         // =========================================================================
-        // Scenario 1: Boot all 9 modules (Core + 8 modules) & verify CLI discovery
+        // Scenario 1: Boot all 10 packages (Core + 9 modules) & verify CLI discovery
         // =========================================================================
         $harness = new E2eHarness($dsn);
         self::assertTrue($harness->kernel->isBooted());
@@ -69,7 +70,7 @@ final class EcosystemE2eTest extends TestCase
             static fn(object $module): string => $module::class,
             $harness->kernel->modules(),
         );
-        self::assertCount(8, $bootedModuleClasses);
+        self::assertCount(9, $bootedModuleClasses);
         self::assertContains(DatabaseModule::class, $bootedModuleClasses);
         self::assertContains(ConfigModule::class, $bootedModuleClasses);
         self::assertContains(RoutingModule::class, $bootedModuleClasses);
@@ -78,11 +79,12 @@ final class EcosystemE2eTest extends TestCase
         self::assertContains(ApiModule::class, $bootedModuleClasses);
         self::assertContains(McpModule::class, $bootedModuleClasses);
         self::assertContains(CliModule::class, $bootedModuleClasses);
+        self::assertContains(AdminModule::class, $bootedModuleClasses);
 
         $modulesCli = $harness->cliRun(['phrame', 'modules:list', '--json']);
         self::assertSame(ExitCode::Ok, $modulesCli['exitCode']);
         $moduleEntries = E2eHarness::requireMapList($modulesCli['json'], 'modules:list json');
-        self::assertCount(8, $moduleEntries);
+        self::assertCount(9, $moduleEntries);
 
         $opListCli = $harness->cliRun(['phrame', 'op:list', '--json']);
         self::assertSame(ExitCode::Ok, $opListCli['exitCode']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PhrameCms\E2e\Tests\Support;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PhrameCms\Admin\AdminModule;
 use PhrameCms\Api\ApiModule;
 use PhrameCms\Cli\CliApplication;
 use PhrameCms\Cli\CliModule;
@@ -26,6 +27,7 @@ use PhrameCms\Mcp\McpModule;
 use PhrameCms\Routing\HttpKernel;
 use PhrameCms\Routing\RoutingModule;
 use PhrameCms\User\Contract\AuditRepositoryInterface;
+use PhrameCms\User\Http\SessionCookie;
 use PhrameCms\User\UserModule;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -64,6 +66,7 @@ final readonly class E2eHarness
             new ApiModule(),
             new McpModule(auditDefaultLimit: 100),
             new CliModule(),
+            new AdminModule(),
         ]);
         $this->kernel->boot();
 
@@ -115,6 +118,75 @@ final readonly class E2eHarness
         }
 
         return $this->httpKernel->handle($request);
+    }
+
+    /**
+     * Sends an HTTP request to `/admin*` using optional session cookie and URL-encoded form data.
+     *
+     * @param array<string, mixed>|null $formData
+     * @param array<string, string> $headers
+     */
+    public function adminRequest(
+        string $method,
+        string $uri,
+        ?string $sessionCookie = null,
+        ?array $formData = null,
+        array $headers = [],
+    ): ResponseInterface {
+        $request = $this->psr17->createServerRequest($method, $uri);
+
+        $queryString = parse_url($uri, PHP_URL_QUERY);
+        if (is_string($queryString) && $queryString !== '') {
+            parse_str($queryString, $queryParams);
+            $request = $request->withQueryParams($queryParams);
+        }
+
+        if ($sessionCookie !== null) {
+            $request = $request->withCookieParams([SessionCookie::DEFAULT_NAME => $sessionCookie]);
+        }
+
+        foreach ($headers as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
+
+        if ($formData !== null) {
+            if (!$request->hasHeader('Content-Type')) {
+                $request = $request->withHeader('Content-Type', 'application/x-www-form-urlencoded');
+            }
+            $request = $request
+                ->withParsedBody($formData)
+                ->withBody($this->psr17->createStream(http_build_query($formData)));
+        }
+
+        return $this->httpKernel->handle($request);
+    }
+
+    public static function extractCookieValue(
+        ResponseInterface $response,
+        string $cookieName = SessionCookie::DEFAULT_NAME,
+    ): string {
+        $pattern = sprintf('/(?:^|;\s*)%s=([^;]+)/', preg_quote($cookieName, '/'));
+
+        foreach ($response->getHeader('Set-Cookie') as $header) {
+            if (preg_match($pattern, $header, $matches) === 1) {
+                return $matches[1];
+            }
+        }
+
+        return '';
+    }
+
+    public static function extractHiddenCsrfToken(string $html): string
+    {
+        if (preg_match('/name="_csrf"\s+value="([^"]+)"/', $html, $matches) === 1) {
+            return $matches[1];
+        }
+
+        if (preg_match('/value="([^"]+)"\s+name="_csrf"/', $html, $matches) === 1) {
+            return $matches[1];
+        }
+
+        return '';
     }
 
     /**

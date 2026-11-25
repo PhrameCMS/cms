@@ -41,10 +41,15 @@
         {
             "type": "vcs",
             "url": "https://git.itsup.dk/PhrameCMS/cli.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/admin.git"
         }
     ],
     "require": {
         "php": "^8.5",
+        "phramecms/admin": "dev-main",
         "phramecms/api": "dev-main",
         "phramecms/cli": "dev-main",
         "phramecms/config": "dev-main",
