@@ -9,6 +9,7 @@ Installing `phramecms/cms` pulls in `phramecms/core` together with the curated s
 - **`composer.json` (Metapackage)**: Declares the curated bundle of official `phramecms/*` packages (no application entrypoints or library source code).
 - **Ecosystem Docs (`docs/`)**:
   - [Architecture Overview](docs/architecture.md)
+  - [Custom Module Extension Specification](docs/custom-modules.md)
   - [Autonomous Agentic Development Workflow](docs/agentic-workflow.md)
 
 ## Included Modules
