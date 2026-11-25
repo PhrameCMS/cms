@@ -2,7 +2,7 @@
 
 Composer **metapackage** (`"type": "metapackage"`) and ecosystem architecture documentation for **PhrameCMS** — an AI-first, API-native, micro-kernel modular PHP 8.5 CMS.
 
-Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of official PhrameCMS modules (`database`, `config`, `routing`, `entity`, `user`, `api`, `mcp`, `cli`, `admin`) with compatible version constraints.
+Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of official PhrameCMS modules (`database`, `config`, `routing`, `entity`, `user`, `api`, `mcp`, `cli`, `admin`, `proposal`) with compatible version constraints.
 
 ## What Lives Here
 
@@ -25,6 +25,7 @@ Installing `phramecms/cms` pulls in `phramecms/core` together with the curated s
 | [`PhrameCMS/mcp`](https://git.itsup.dk/PhrameCMS/mcp) | `phramecms/mcp` | Native MCP server (stdio & HTTP) exposing schemas, content & config to AI agents |
 | [`PhrameCMS/cli`](https://git.itsup.dk/PhrameCMS/cli) | `phramecms/cli` | Structured JSON-capable CLI discovering module commands |
 | [`PhrameCMS/admin`](https://git.itsup.dk/PhrameCMS/admin) | `phramecms/admin` | Server-rendered Twig Admin UI for content, schema, config, access & audit governance |
+| [`PhrameCMS/proposal`](https://git.itsup.dk/PhrameCMS/proposal) | `phramecms/proposal` | Change proposal queue: dry-run staging, optimistic concurrency, human review & audit attribution |
 
 ## Requirements
 

@@ -24,6 +24,7 @@ use PhrameCms\Database\Contract\ConnectionInterface;
 use PhrameCms\Database\DatabaseModule;
 use PhrameCms\Entity\EntityModule;
 use PhrameCms\Mcp\McpModule;
+use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\HttpKernel;
 use PhrameCms\Routing\RoutingModule;
 use PhrameCms\User\Contract\AuditRepositoryInterface;
@@ -66,6 +67,7 @@ final readonly class E2eHarness
             new ApiModule(),
             new McpModule(auditDefaultLimit: 100),
             new CliModule(),
+            new ProposalModule(),
             new AdminModule(),
         ]);
         $this->kernel->boot();

@@ -19,6 +19,7 @@ use PhrameCms\Database\Driver\InMemoryConnection;
 use PhrameCms\E2e\Tests\Support\E2eHarness;
 use PhrameCms\Entity\EntityModule;
 use PhrameCms\Mcp\McpModule;
+use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\RoutingModule;
 use PhrameCms\User\Security\AuthenticatedActor;
 use PhrameCms\User\UserModule;
@@ -54,7 +55,7 @@ final class AdminUiE2eTest extends TestCase
             self::markTestSkipped('ext-pdo_sqlite is not loaded in this local PHP environment.');
         }
 
-        // 1. Boot AdminModule alongside all 8 other official modules (10 phramecms/* packages).
+        // 1. Boot AdminModule alongside all 9 other official modules (11 phramecms/* packages).
         $harness = new E2eHarness($dsn);
         self::assertTrue($harness->kernel->isBooted());
 
@@ -69,7 +70,7 @@ final class AdminUiE2eTest extends TestCase
             static fn(object $module): string => $module::class,
             $harness->kernel->modules(),
         );
-        self::assertCount(9, $bootedModuleClasses);
+        self::assertCount(10, $bootedModuleClasses);
         self::assertContains(DatabaseModule::class, $bootedModuleClasses);
         self::assertContains(ConfigModule::class, $bootedModuleClasses);
         self::assertContains(RoutingModule::class, $bootedModuleClasses);
@@ -78,6 +79,7 @@ final class AdminUiE2eTest extends TestCase
         self::assertContains(ApiModule::class, $bootedModuleClasses);
         self::assertContains(McpModule::class, $bootedModuleClasses);
         self::assertContains(CliModule::class, $bootedModuleClasses);
+        self::assertContains(ProposalModule::class, $bootedModuleClasses);
         self::assertContains(AdminModule::class, $bootedModuleClasses);
 
         // 2. Provision admin role, password-enabled human editor user, and scoped AI Agent tokens.

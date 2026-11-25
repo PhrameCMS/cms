@@ -45,6 +45,10 @@
         {
             "type": "vcs",
             "url": "https://git.itsup.dk/PhrameCMS/admin.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.itsup.dk/PhrameCMS/proposal.git"
         }
     ],
     "require": {
@@ -57,6 +61,7 @@
         "phramecms/database": "dev-main",
         "phramecms/entity": "dev-main",
         "phramecms/mcp": "dev-main",
+        "phramecms/proposal": "dev-main",
         "phramecms/routing": "dev-main",
         "phramecms/user": "dev-main"
     },
