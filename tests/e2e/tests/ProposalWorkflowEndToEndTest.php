@@ -246,7 +246,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         $diffAfter = E2eHarness::requireStringMap($updatedDiffEntries[0]['after'] ?? null, 'diff after');
         self::assertSame('PhrameCMS', $diffBefore['brand_name'] ?? null);
         self::assertSame('Phrame Studio', $diffAfter['brand_name'] ?? null);
-        self::assertSame($proposalDiff, $createPayload['diff'] ?? null);
+        self::assertArrayNotHasKey('diff', $createPayload);
 
         // Live config is still untouched while proposal is pending.
         $liveBeforeApprove = $this->getConfig($harness, $actors['humanActor'], 'admin.settings', 'prop-e2e-live-before-approve');

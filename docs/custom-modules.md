@@ -774,7 +774,6 @@ namespace Acme\Catalog\Tests;
 
 use Acme\Catalog\CatalogModule;
 use Nyholm\Psr7\ServerRequest;
-use PhrameCms\Core\Contract\TaggedContainerInterface;
 use PhrameCms\Core\Kernel;
 use PhrameCms\Core\Operation\ExecutionContext;
 use PhrameCms\Core\Operation\OperationBus;
@@ -805,7 +804,6 @@ final class CatalogModuleTest extends TestCase
         $kernel->boot();
 
         $container = $kernel->container();
-        self::assertInstanceOf(TaggedContainerInterface::class, $container);
 
         // 1. Install all registered schemas (official + custom)
         $container->getTyped(SchemaInstallRunner::class, SchemaInstallRunner::class)->installAll();

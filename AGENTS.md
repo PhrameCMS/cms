@@ -1,9 +1,9 @@
 # AGENTS.md — `phramecms/cms`
 
-> Ecosystem architecture & workflow docs live in `docs/architecture.md` and `docs/agentic-workflow.md`.
+> Ecosystem architecture, extension & workflow docs live in `docs/architecture.md`, `docs/custom-modules.md`, and `docs/agentic-workflow.md`.
 
 ## Repository Purpose
-`phramecms/cms` is a **pure Composer metapackage** (`"type": "metapackage"`) that bundles `phramecms/core` and the official PhrameCMS modules (`database`, `config`, `routing`, `entity`, `user`, `api`, `mcp`, `cli`), plus ecosystem-wide documentation under `docs/`.
+`phramecms/cms` is a **pure Composer metapackage** (`"type": "metapackage"`) that bundles `phramecms/core` and all 10 official PhrameCMS modules (`database`, `config`, `routing`, `entity`, `user`, `api`, `mcp`, `cli`, `admin`, `proposal`), plus ecosystem-wide documentation under `docs/`.
 
 ## Strict Boundaries (Non-Goals)
 - **Zero library or application source code**: Keep module code in its dedicated `PhrameCMS/<module>` repository and runnable starter project files (`public/index.php`, `bin/phrame`) in a separate starter project template.

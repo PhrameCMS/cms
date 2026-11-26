@@ -44,7 +44,7 @@ final class EcosystemE2eTest extends TestCase
     }
 
     #[DataProvider('connectionProvider')]
-    public function testFullNineModuleEcosystemEndToEndWorkflow(string $dsn, string $expectedDriver): void
+    public function testFullEcosystemEndToEndWorkflow(string $dsn, string $expectedDriver): void
     {
         if ($dsn === 'sqlite::memory:' && !extension_loaded('pdo_sqlite')) {
             if (getenv('CI') === 'true') {
