@@ -11,6 +11,9 @@ Installing `phramecms/cms` pulls in `phramecms/core` together with the curated s
   - [Architecture Overview](docs/architecture.md)
   - [Custom Module Extension Specification](docs/custom-modules.md)
   - [Autonomous Agentic Development Workflow](docs/agentic-workflow.md)
+  - **RFCs / ADRs (`docs/rfcs/`)**:
+    - [RFC Process & Index](docs/rfcs/README.md)
+    - [RFC 001: Standalone Media & Asset Management (`phramecms/media`)](docs/rfcs/001-media-assets.md)
 
 ## Included Modules
 

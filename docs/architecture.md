@@ -40,3 +40,7 @@ During `0.x`, every module resolves sibling `phramecms/*` packages directly from
 ```
 
 In local multi-repo development inside `cms/`, Composer `path` repositories (`../*`) may be used for instant cross-repo iteration.
+
+## 5. Architecture Decision Records & RFCs
+- [RFC Process & Index](rfcs/README.md) — Lifecycle rules (`Proposed` → `Accepted` → `Implemented`), retention policy, and index of PhrameCMS RFCs.
+- [RFC 001: Standalone Media & Asset Management Module (`phramecms/media`)](rfcs/001-media-assets.md) — Architecture, storage & upload validation contracts, `media` entity model, security threat model, transport surfaces, and implementation wave plan.
