@@ -20,17 +20,17 @@ Installing `phramecms/cms` pulls in `phramecms/core` together with the curated s
 
 | Repository | Composer Package | Role |
 | :--- | :--- | :--- |
-| [`PhrameCMS/core`](https://git.itsup.dk/PhrameCMS/core) | `phramecms/core` | Micro-kernel: PSR-11 DI + tags, module DAG loader, PSR-14 events, Operation Pipeline |
-| [`PhrameCMS/database`](https://git.itsup.dk/PhrameCMS/database) | `phramecms/database` | DB abstraction: `QueryBuilder`, `SchemaBuilder`, PDO & InMemory drivers |
-| [`PhrameCMS/config`](https://git.itsup.dk/PhrameCMS/config) | `phramecms/config` | Config management: active store, export/import, JSON Schema validation, dry-run & rollback |
-| [`PhrameCMS/routing`](https://git.itsup.dk/PhrameCMS/routing) | `phramecms/routing` | PSR-7/15 HTTP router, middleware pipeline, RFC 9457 error handling |
-| [`PhrameCMS/entity`](https://git.itsup.dk/PhrameCMS/entity) | `phramecms/entity` | Dynamic entity types, bundles, Drupal-inspired fields, revisions & workflow states |
-| [`PhrameCMS/user`](https://git.itsup.dk/PhrameCMS/user) | `phramecms/user` | Users, roles, granular RBAC, scoped AI agent tokens & persistent audit trail |
-| [`PhrameCMS/api`](https://git.itsup.dk/PhrameCMS/api) | `phramecms/api` | Plug-and-play REST / JSON:API endpoints & dynamic OpenAPI 3.1 generator |
-| [`PhrameCMS/mcp`](https://git.itsup.dk/PhrameCMS/mcp) | `phramecms/mcp` | Native MCP server (stdio & HTTP) exposing schemas, content & config to AI agents |
-| [`PhrameCMS/cli`](https://git.itsup.dk/PhrameCMS/cli) | `phramecms/cli` | Structured JSON-capable CLI discovering module commands |
-| [`PhrameCMS/admin`](https://git.itsup.dk/PhrameCMS/admin) | `phramecms/admin` | Server-rendered Twig Admin UI for content, schema, config, access & audit governance |
-| [`PhrameCMS/proposal`](https://git.itsup.dk/PhrameCMS/proposal) | `phramecms/proposal` | Change proposal queue: dry-run staging, optimistic concurrency, human review & audit attribution |
+| [`PhrameCMS/core`](https://github.com/PhrameCMS/core) | `phramecms/core` | Micro-kernel: PSR-11 DI + tags, module DAG loader, PSR-14 events, Operation Pipeline |
+| [`PhrameCMS/database`](https://github.com/PhrameCMS/database) | `phramecms/database` | DB abstraction: `QueryBuilder`, `SchemaBuilder`, PDO & InMemory drivers |
+| [`PhrameCMS/config`](https://github.com/PhrameCMS/config) | `phramecms/config` | Config management: active store, export/import, JSON Schema validation, dry-run & rollback |
+| [`PhrameCMS/routing`](https://github.com/PhrameCMS/routing) | `phramecms/routing` | PSR-7/15 HTTP router, middleware pipeline, RFC 9457 error handling |
+| [`PhrameCMS/entity`](https://github.com/PhrameCMS/entity) | `phramecms/entity` | Dynamic entity types, bundles, Drupal-inspired fields, revisions & workflow states |
+| [`PhrameCMS/user`](https://github.com/PhrameCMS/user) | `phramecms/user` | Users, roles, granular RBAC, scoped AI agent tokens & persistent audit trail |
+| [`PhrameCMS/api`](https://github.com/PhrameCMS/api) | `phramecms/api` | Plug-and-play REST / JSON:API endpoints & dynamic OpenAPI 3.1 generator |
+| [`PhrameCMS/mcp`](https://github.com/PhrameCMS/mcp) | `phramecms/mcp` | Native MCP server (stdio & HTTP) exposing schemas, content & config to AI agents |
+| [`PhrameCMS/cli`](https://github.com/PhrameCMS/cli) | `phramecms/cli` | Structured JSON-capable CLI discovering module commands |
+| [`PhrameCMS/admin`](https://github.com/PhrameCMS/admin) | `phramecms/admin` | Server-rendered Twig Admin UI for content, schema, config, access & audit governance |
+| [`PhrameCMS/proposal`](https://github.com/PhrameCMS/proposal) | `phramecms/proposal` | Change proposal queue: dry-run staging, optimistic concurrency, human review & audit attribution |
 
 ## Requirements
 

@@ -12,7 +12,7 @@ This directory (`docs/rfcs/`) contains **Requests for Comments (RFCs)** and majo
   - A new official `phramecms/*` module intended to be bundled in `phramecms/cms`.
   - Cross-repository architectural changes or shared contracts spanning multiple official packages.
   - Major security, governance, or lifecycle model changes.
-- **Use a Forgejo Issue** for single-repository features, bug fixes, refactors, or incremental improvements.
+- **Use a GitHub Issue** for single-repository features, bug fixes, refactors, or incremental improvements.
 - **Third-party modules** do **not** need an RFC — follow the [Custom Module Extension Specification](../custom-modules.md) and publish directly to Packagist.
 
 ---
@@ -30,7 +30,7 @@ Every RFC must start with a metadata block directly under its `#` title:
 ```markdown
 - **Status**: Proposed | Accepted | Implemented | Superseded | Rejected | Withdrawn
 - **Target Package(s)**: `phramecms/<name>`
-- **Tracking Issue**: [`PhrameCMS/cms#<id>`](https://git.itsup.dk/PhrameCMS/cms/issues/<id>)
+- **Tracking Issue**: [`PhrameCMS/cms#<id>`](https://github.com/PhrameCMS/cms/issues/<id>)
 - **Implemented In**: (add once `Implemented` — link to the shipped package/docs)
 - **Superseded By**: (add if `Superseded` — link to the replacement RFC)
 ```
@@ -66,5 +66,5 @@ Every RFC must start with a metadata block directly under its `#` title:
 
 | RFC | Title | Status | Target Package(s) | Tracking Issue |
 | :---: | :--- | :---: | :--- | :--- |
-| **001** | [Standalone Media & Asset Management Module](001-media-assets.md) | `Proposed` | `phramecms/media` | [`PhrameCMS/cms#13`](https://git.itsup.dk/PhrameCMS/cms/issues/13) |
-| **002** | [Declarative Starter Schema Recipes](002-starter-recipes.md) | `Proposed` | `phramecms/recipes` | [`PhrameCMS/cms#14`](https://git.itsup.dk/PhrameCMS/cms/issues/14) |
+| **001** | [Standalone Media & Asset Management Module](001-media-assets.md) | `Proposed` | `phramecms/media` | [`PhrameCMS/cms#13`](https://github.com/PhrameCMS/cms/issues/13) |
+| **002** | [Declarative Starter Schema Recipes](002-starter-recipes.md) | `Proposed` | `phramecms/recipes` | [`PhrameCMS/cms#14`](https://github.com/PhrameCMS/cms/issues/14) |

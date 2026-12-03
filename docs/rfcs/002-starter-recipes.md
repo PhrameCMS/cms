@@ -2,8 +2,8 @@
 
 - **Status**: Proposed
 - **Target Package(s)**: `phramecms/recipes` (`PhrameCms\Recipes\`), plus integration in `phramecms/skeleton` and `phramecms/cms`
-- **Tracking Issue**: [`PhrameCMS/cms#14`](https://git.itsup.dk/PhrameCMS/cms/issues/14)
-- **Upstream Prerequisites**: [`PhrameCMS/entity#34`](https://git.itsup.dk/PhrameCMS/entity/issues/34) (`schema.apply` — merged), [`PhrameCMS/database#16`](https://git.itsup.dk/PhrameCMS/database/issues/16) (`ConnectionInterface::afterCommit()` — merged), [`PhrameCMS/user#27`](https://git.itsup.dk/PhrameCMS/user/issues/27) (`AuthenticatedActor::anonymous()`, `role_anonymous` — merged), [`PhrameCMS/entity#35`](https://git.itsup.dk/PhrameCMS/entity/issues/35) (`entity.upsert` / `entity.batch_create` — prerequisite for idempotent `--with-seed` application)
+- **Tracking Issue**: `PhrameCMS/cms#14`
+- **Upstream Prerequisites**: `PhrameCMS/entity#34` (`schema.apply` — merged), `PhrameCMS/database#16` (`ConnectionInterface::afterCommit()` — merged), `PhrameCMS/user#27` (`AuthenticatedActor::anonymous()`, `role_anonymous` — merged), `PhrameCMS/entity#35` (`entity.upsert` / `entity.batch_create` — prerequisite for idempotent `--with-seed` application)
 
 This RFC specifies the manifest format, Draft 2020-12 JSON Schema, Composer & project-local discovery contract, execution and conflict semantics, RBAC security invariants, CLI/MCP UX, and implementation wave plan for **Declarative Starter Schema Recipes** in PhrameCMS via a dedicated module and starter pack, **`phramecms/recipes`**.
 
@@ -2079,21 +2079,21 @@ Example MCP `tools/call` response payload (JSON-encoded inside `content[0].text`
 ### Prerequisites & Existing Platform Status
 
 - **Landed (Ready to Build Against)**:
-  - [`PhrameCMS/entity#34`](https://git.itsup.dk/PhrameCMS/entity/issues/34) — `schema.apply` atomic composite schema operation.
-  - [`PhrameCMS/database#16`](https://git.itsup.dk/PhrameCMS/database/issues/16) — `ConnectionInterface::afterCommit()`.
-  - [`PhrameCMS/user#27`](https://git.itsup.dk/PhrameCMS/user/issues/27) — `AuthenticatedActor::anonymous()` & `role_anonymous`.
-  - [`PhrameCMS/entity#36`](https://git.itsup.dk/PhrameCMS/entity/issues/36) — Built-in `url`, `email`, and `color` field types (used in `blog`, `docs`, and `headless-catalog`).
-  - [`PhrameCMS/entity#47`](https://git.itsup.dk/PhrameCMS/entity/issues/47) — `findEntityIdByUniqueValue()` and `assertUniqueConstraints()` on `EntityRepositoryInterface`.
+  - `PhrameCMS/entity#34` — `schema.apply` atomic composite schema operation.
+  - `PhrameCMS/database#16` — `ConnectionInterface::afterCommit()`.
+  - `PhrameCMS/user#27` — `AuthenticatedActor::anonymous()` & `role_anonymous`.
+  - `PhrameCMS/entity#36` — Built-in `url`, `email`, and `color` field types (used in `blog`, `docs`, and `headless-catalog`).
+  - `PhrameCMS/entity#47` — `findEntityIdByUniqueValue()` and `assertUniqueConstraints()` on `EntityRepositoryInterface`.
 - **Open Upstream Prerequisite (Required for `--with-seed`)**:
-  - [`PhrameCMS/entity#35`](https://git.itsup.dk/PhrameCMS/entity/issues/35) — `entity.upsert` and `entity.batch_create` operations (`status/ready`).
+  - `PhrameCMS/entity#35` — `entity.upsert` and `entity.batch_create` operations (`status/ready`).
 - **Optional Schema Enhancement (Non-Blocking for v1)**:
   - Adding optional integer `weight` to `SchemaApplyOperation`'s `fields[].instances[]` inputSchema so future recipes can specify deterministic Admin UI form ordering.
 
-### Ordered Follow-Up Forgejo Issues
+### Ordered Follow-Up GitHub Issues
 
 | Order | Wave | Target Repo | Proposed Issue Title | Depends On |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | Wave 0 | `PhrameCMS/recipes` | `chore(recipes): bootstrap repository, composer.json, AGENTS.md, and Forgejo Actions CI` | `cms#14` (this RFC) |
+| 1 | Wave 0 | `PhrameCMS/recipes` | `chore(recipes): bootstrap repository, composer.json, AGENTS.md, and GitHub Actions CI` | `cms#14` (this RFC) |
 | 2 | Wave 1 | `PhrameCMS/entity` | `feat(entity): expose in-memory schema batch validation and canonical config compilation helper on ConfigEntitySchemaRegistry` *(enables single-snapshot merge with recipe `config/*.json` without duplicating validation logic)* | `cms#14`, `entity#34` |
 | 3 | Wave 1 | `PhrameCMS/recipes` | `feat(recipes): define RecipeDiscoveryInterface, RecipeApplicatorInterface, RecipeManifest DTOs, exception hierarchy, and recipe.v1 JSON Schema` (`kind/contract`) | `Order 1 (recipes#1)` |
 | 4 | Wave 2 | `PhrameCMS/recipes` | `feat(recipes): implement ComposerRecipeDiscovery, LocalRecipeDiscovery, path-containment hardening, manifest validator, and Kahn DAG RecipeDependencyResolver` | `Order 3 (recipes#2)` |

@@ -2,9 +2,9 @@
 
 - **Status**: Proposed
 - **Target Package**: `phramecms/media` (`PhrameCms\Media\`)
-- **Tracking Issue**: [`PhrameCMS/cms#13`](https://git.itsup.dk/PhrameCMS/cms/issues/13)
-- **Related Split Issues**: [`PhrameCMS/entity#36`](https://git.itsup.dk/PhrameCMS/entity/issues/36) (`UrlFieldType`, `EmailFieldType`, `ColorFieldType`), [`PhrameCMS/admin#33`](https://git.itsup.dk/PhrameCMS/admin/issues/33) (HTML5 `url`/`email`/`color` Admin form controls)
-- **Upstream Prerequisites**: [`PhrameCMS/database#16`](https://git.itsup.dk/PhrameCMS/database/issues/16) (`ConnectionInterface::afterCommit()`), [`PhrameCMS/user#27`](https://git.itsup.dk/PhrameCMS/user/issues/27) (`AuthenticatedActor::anonymous()`, `optional_auth`), [`PhrameCMS/entity#37`](https://git.itsup.dk/PhrameCMS/entity/issues/37) & [`PhrameCMS/api#14`](https://git.itsup.dk/PhrameCMS/api/issues/14) (`read_published` permission semantics), plus follow-up `PhrameCMS/api` (`apiVisible: false` enforcement) and `PhrameCMS/admin` (context-aware `SchemaFormMapper` widget resolution) prerequisites tracked in [Section 6](#6-implementation-wave-plan)
+- **Tracking Issue**: `PhrameCMS/cms#13`
+- **Related Split Issues**: `PhrameCMS/entity#36` (`UrlFieldType`, `EmailFieldType`, `ColorFieldType`), `PhrameCMS/admin#33` (HTML5 `url`/`email`/`color` Admin form controls)
+- **Upstream Prerequisites**: `PhrameCMS/database#16` (`ConnectionInterface::afterCommit()`), `PhrameCMS/user#27` (`AuthenticatedActor::anonymous()`, `optional_auth`), `PhrameCMS/entity#37` & `PhrameCMS/api#14` (`read_published` permission semantics), plus follow-up `PhrameCMS/api` (`apiVisible: false` enforcement) and `PhrameCMS/admin` (context-aware `SchemaFormMapper` widget resolution) prerequisites tracked in [Section 6](#6-implementation-wave-plan)
 
 This RFC specifies the architecture, PHP 8.5 contracts, entity metadata schema, security threat model, multi-surface transports, and implementation wave plan for **Media & Asset Management** in PhrameCMS via a dedicated standalone Composer module, **`phramecms/media`**.
 
@@ -19,7 +19,7 @@ PhrameCMS follows a micro-kernel architecture ([Architecture Overview](../archit
 1. **Zero binary I/O bloat in `phramecms/entity`**: `entity` remains strictly database-backed, testable in-memory (`memory://`), and free of filesystem adapters, `ext-fileinfo` MIME inspection, or external object-storage SDK dependencies.
 2. **Composable installation**: Minimal headless deployments that only need structured JSON content do not have to install media storage dependencies, while full sites opt in via Composer (`extra.phramecms.modules`) or the `phramecms/cms` metapackage.
 3. **Reuse of entity governance without duplicating it**: By modeling uploaded assets as a first-class `media` entity type (Section 3), `phramecms/media` inherits workflow states (`draft`, `in_review`, `published`, `archived`), revisions, RBAC, audit logging, `entity_reference` targeting, and `EntityReferencedException` delete protection out of the box.
-4. **Clean separation from scalar field types**: Lightweight scalar field types originally discussed alongside media (`url`, `email`, `color`) have been split into dedicated immediate issues — [`PhrameCMS/entity#36`](https://git.itsup.dk/PhrameCMS/entity/issues/36) and [`PhrameCMS/admin#33`](https://git.itsup.dk/PhrameCMS/admin/issues/33) — and are **not** part of `phramecms/media`.
+4. **Clean separation from scalar field types**: Lightweight scalar field types originally discussed alongside media (`url`, `email`, `color`) have been split into dedicated immediate issues — `PhrameCMS/entity#36` and `PhrameCMS/admin#33` — and are **not** part of `phramecms/media`.
 
 ### 1.2 Goals
 
@@ -568,7 +568,7 @@ Blob storage lives outside the relational database, so PhrameCMS uses a three-la
    - If entity validation, pre-save hooks, or the DB transaction throws any `Throwable`, the catch block immediately calls `$this->storage->delete($storageKey)` before rethrowing.
 2. **Post-commit blob deletion (`EntityPreDeleteEvent` + `EntityPostDeleteEvent` + `ConnectionInterface::afterCommit()`)**:
    - `DatabaseEntityRepository::delete()` dispatches `EntityPreDeleteEvent` before `runInTransaction()` (allowing listeners to inspect or veto deletion before any DB state changes) and `EntityPostDeleteEvent` strictly **after** the transaction commits.
-   - `MediaDeleteCleanupSubscriber` listens to `EntityPostDeleteEvent` for `$event->record->entityType === 'media'`. To guarantee safety even if a future caller triggers cleanup inside an outer transaction, `MediaDeleteCleanupSubscriber` schedules blob removal inside `ConnectionInterface::afterCommit(...)` (verified upstream contract in [`PhrameCMS/database#16`](https://git.itsup.dk/PhrameCMS/database/issues/16), `feat/issue-16-after-commit`):
+   - `MediaDeleteCleanupSubscriber` listens to `EntityPostDeleteEvent` for `$event->record->entityType === 'media'`. To guarantee safety even if a future caller triggers cleanup inside an outer transaction, `MediaDeleteCleanupSubscriber` schedules blob removal inside `ConnectionInterface::afterCommit(...)` (verified upstream contract in `PhrameCMS/database#16`, `feat/issue-16-after-commit`):
      - If the outer transaction rolls back, the `afterCommit` callback is discarded and live blobs are never deleted.
      - If `MediaStorageInterface::delete()` fails after DB commit (e.g., transient S3 outage), the error is logged with correlation ID without throwing, leaving the blob for periodic GC.
 3. **Periodic Garbage Collection (`media.gc` / `./bin/phrame media:gc`)**:
@@ -697,7 +697,7 @@ To support binary uploads and streaming downloads cleanly in `phramecms/php-sdk`
 
 ## 6. Implementation Wave Plan
 
-Because `PhrameCMS/media` does not exist yet and no follow-up media issues exist in `admin`, `php-sdk`, `skeleton`, or `cms`, the work decomposes into the following ordered Forgejo issues:
+Because `PhrameCMS/media` does not exist yet and no follow-up media issues exist in `admin`, `php-sdk`, `skeleton`, or `cms`, the work decomposes into the following ordered GitHub issues:
 
 ### Prerequisites & Parallel Track
 
@@ -714,7 +714,7 @@ Because `PhrameCMS/media` does not exist yet and no follow-up media issues exist
 
 | Order | Wave | Target Repo | Proposed Issue Title | Depends On |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | Wave 0 | `PhrameCMS/media` | `chore(media): bootstrap repository, composer.json, AGENTS.md, and Forgejo Actions CI` | `cms#13` (this RFC) |
+| 1 | Wave 0 | `PhrameCMS/media` | `chore(media): bootstrap repository, composer.json, AGENTS.md, and GitHub Actions CI` | `cms#13` (this RFC) |
 | 2 | Wave 1 | `PhrameCMS/media` | `feat(media): define MediaStorageInterface, StoredObject, StoredStream, MediaUploadValidatorInterface, and MediaVariantGeneratorInterface contracts` (`kind/contract`) | `Order 1 (media#1)` |
 | 3 | Wave 1 | `PhrameCMS/media` | `feat(media): implement LocalFilesystemStorage, finfo MediaUploadValidator, and media.settings ConfigSchemaProvider` | `Order 2 (media#2)` |
 | 4 | Wave 1 | `PhrameCMS/media` | `feat(media): implement MediaStorageFactory and S3MediaStorage adapter contract` | `Order 2 (media#2)` |

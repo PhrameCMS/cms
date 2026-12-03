@@ -26,13 +26,13 @@ All interface modules (`api`, `mcp`, `cli`) are **thin adapters** calling `Phram
 5. Execute in `dryRun` mode (structured diff preview, zero side effects) or live mode.
 6. Emit immutable `AuditRecord` via `AuditLoggerInterface`.
 
-## 4. Early `0.x` Forgejo VCS Composer Pattern
-During `0.x`, every module resolves sibling `phramecms/*` packages directly from Forgejo public HTTPS VCS URLs (so CI and standalone checkouts require zero SSH keys or Packagist publishing):
+## 4. Early `0.x` GitHub VCS Composer Pattern
+During `0.x`, every module resolves sibling `phramecms/*` packages directly from GitHub public HTTPS VCS URLs (so CI and standalone checkouts require zero SSH keys or Packagist publishing):
 
 ```json
 {
   "repositories": [
-    { "type": "vcs", "url": "https://git.itsup.dk/PhrameCMS/core.git" }
+    { "type": "vcs", "url": "https://github.com/PhrameCMS/core.git" }
   ],
   "minimum-stability": "dev",
   "prefer-stable": true
