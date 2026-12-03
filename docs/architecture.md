@@ -44,3 +44,4 @@ In local multi-repo development inside `cms/`, Composer `path` repositories (`..
 ## 5. Architecture Decision Records & RFCs
 - [RFC Process & Index](rfcs/README.md) — Lifecycle rules (`Proposed` → `Accepted` → `Implemented`), retention policy, and index of PhrameCMS RFCs.
 - [RFC 001: Standalone Media & Asset Management Module (`phramecms/media`)](rfcs/001-media-assets.md) — Architecture, storage & upload validation contracts, `media` entity model, security threat model, transport surfaces, and implementation wave plan.
+- [RFC 002: Declarative Starter Schema Recipes (`phramecms/recipes`)](rfcs/002-starter-recipes.md) — Declarative `recipe.json` Draft 2020-12 schema aligned with `schema.apply`, Composer & local discovery, starter recipes (`blog`, `docs`, `headless-catalog`), RBAC/conflict/atomicity semantics, CLI/MCP UX, and implementation wave plan.

@@ -14,6 +14,7 @@ Installing `phramecms/cms` pulls in `phramecms/core` together with the curated s
   - **RFCs / ADRs (`docs/rfcs/`)**:
     - [RFC Process & Index](docs/rfcs/README.md)
     - [RFC 001: Standalone Media & Asset Management (`phramecms/media`)](docs/rfcs/001-media-assets.md)
+    - [RFC 002: Declarative Starter Schema Recipes (`phramecms/recipes`)](docs/rfcs/002-starter-recipes.md)
 
 ## Included Modules
 
