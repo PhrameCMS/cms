@@ -3,67 +3,24 @@
     "description": "PhrameCMS metapackage bundling phramecms/core and all official PhrameCMS modules.",
     "type": "metapackage",
     "license": "MIT",
-    "minimum-stability": "dev",
-    "prefer-stable": true,
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/core.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/database.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/config.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/routing.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/entity.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/user.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/api.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/mcp.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/cli.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/admin.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/proposal.git"
-        }
-    ],
     "require": {
         "php": "^8.5",
-        "phramecms/admin": "dev-main",
-        "phramecms/api": "dev-main",
-        "phramecms/cli": "dev-main",
-        "phramecms/config": "dev-main",
-        "phramecms/core": "dev-main",
-        "phramecms/database": "dev-main",
-        "phramecms/entity": "dev-main",
-        "phramecms/mcp": "dev-main",
-        "phramecms/proposal": "dev-main",
-        "phramecms/routing": "dev-main",
-        "phramecms/user": "dev-main"
+        "phramecms/admin": "^0.1",
+        "phramecms/api": "^0.1",
+        "phramecms/cli": "^0.1",
+        "phramecms/config": "^0.1",
+        "phramecms/core": "^0.1",
+        "phramecms/database": "^0.1",
+        "phramecms/entity": "^0.1",
+        "phramecms/mcp": "^0.1",
+        "phramecms/proposal": "^0.1",
+        "phramecms/routing": "^0.1",
+        "phramecms/user": "^0.1"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
     },
     "config": {
         "sort-packages": true
