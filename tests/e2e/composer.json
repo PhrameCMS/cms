@@ -14,50 +14,6 @@
                     "phramecms/cms": "dev-main"
                 }
             }
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/core.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/database.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/config.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/routing.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/entity.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/user.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/api.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/mcp.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/cli.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/admin.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/PhrameCMS/proposal.git"
         }
     ],
     "require": {
