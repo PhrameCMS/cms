@@ -10,8 +10,8 @@
 - **Zero local machine paths, secrets, or personal `.agents/` scripts**: Keep local agent skills/scripts in the parent workspace `.agents/` directory, never committed here.
 - **RFC lifecycle**: Follow `docs/rfcs/README.md`. Never delete merged RFCs; mark them `Implemented` (and update the index in `docs/rfcs/README.md`) in the final integration PR, and treat `Implemented` RFCs as historical records rather than overriding live module code or docs.
 
-## Dependencies (Early `0.x`)
-- Resolves official `phramecms/*` modules via GitHub HTTPS VCS repositories (`https://github.com/PhrameCMS/*.git`).
+## Dependencies
+- Resolves official `phramecms/*` modules (`^0.1`) via Packagist.
 
 ## Workflow & Verification
 1. Pick issues with `status/ready` + zero open GitHub issue blockers.
