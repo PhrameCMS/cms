@@ -15,6 +15,14 @@ This directory (`docs/rfcs/`) contains **Requests for Comments (RFCs)** and majo
 - **Use a GitHub Issue** for single-repository features, bug fixes, refactors, or incremental improvements.
 - **Third-party modules** do **not** need an RFC — follow the [Custom Module Extension Specification](../custom-modules.md) and publish directly to Packagist.
 
+### Pre-RFC Brainstorming in Discussions
+
+Before investing time in a full numbered RFC specification, start a lightweight **Pre-RFC** thread in [PhrameCMS Discussions](https://github.com/orgs/PhrameCMS/discussions) (under **Ideas**):
+
+1. Share the problem statement, motivation, and high-level direction to gather early community feedback and check alignment with maintainers.
+2. Once the direction has consensus, promote it to a formal RFC Pull Request (`docs/rfcs/NNN-kebab-case-slug.md`) in `PhrameCMS/cms` for line-by-line contract review and permanent ADR retention.
+3. Link the Pre-RFC discussion thread from the RFC header (and optionally share the open RFC PR back in Discussions to invite wider review).
+
 ---
 
 ## 2. File Naming & Required Header
@@ -30,6 +38,7 @@ Every RFC must start with a metadata block directly under its `#` title:
 ```markdown
 - **Status**: Proposed | Accepted | Implemented | Superseded | Rejected | Withdrawn
 - **Target Package(s)**: `phramecms/<name>`
+- **Discussion**: (optional — link to the Pre-RFC thread in [PhrameCMS Discussions](https://github.com/orgs/PhrameCMS/discussions))
 - **Tracking Issue**: [`PhrameCMS/cms#<id>`](https://github.com/PhrameCMS/cms/issues/<id>)
 - **Implemented In**: (add once `Implemented` — link to the shipped package/docs)
 - **Superseded By**: (add if `Superseded` — link to the replacement RFC)
