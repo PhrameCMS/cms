@@ -16,6 +16,7 @@ use PhrameCms\Core\Security\ActorType;
 use PhrameCms\Database\DatabaseModule;
 use PhrameCms\Database\Driver\DbalConnection;
 use PhrameCms\Database\Driver\InMemoryConnection;
+use PhrameCms\E2e\Tests\Support\E2eDatabaseConfig;
 use PhrameCms\E2e\Tests\Support\E2eHarness;
 use PhrameCms\Entity\EntityModule;
 use PhrameCms\Mcp\McpModule;
@@ -28,42 +29,54 @@ use PHPUnit\Framework\TestCase;
 
 final class AdminUiE2eTest extends TestCase
 {
+    private ?string $externalDsn = null;
+
+    private ?E2eHarness $activeHarness = null;
+
+    protected function tearDown(): void
+    {
+        if ($this->activeHarness !== null) {
+            while ($this->activeHarness->connection->inTransaction()) {
+                $this->activeHarness->connection->rollback();
+            }
+            $this->activeHarness = null;
+        }
+
+        if ($this->externalDsn !== null) {
+            E2eDatabaseConfig::resetDatabase($this->externalDsn);
+            $this->externalDsn = null;
+        }
+
+        parent::tearDown();
+    }
+
     /**
      * @return iterable<string, array{dsn: string, expectedDriver: string}>
      */
     public static function connectionProvider(): iterable
     {
-        yield 'InMemoryConnection' => [
-            'dsn' => 'memory',
-            'expectedDriver' => 'in_memory',
-        ];
-
-        yield 'SQLite PDO (DbalConnection)' => [
-            'dsn' => 'sqlite::memory:',
-            'expectedDriver' => 'sqlite',
-        ];
+        return E2eDatabaseConfig::connectionProvider();
     }
 
     #[DataProvider('connectionProvider')]
     public function testMcpDraftToAdminUiHumanPublishWorkflow(string $dsn, string $expectedDriver): void
     {
-        if ($dsn === 'sqlite::memory:' && !extension_loaded('pdo_sqlite')) {
-            if (getenv('CI') === 'true') {
-                self::fail('ext-pdo_sqlite must be loaded in CI to run the SQLite E2E suite.');
-            }
-
-            self::markTestSkipped('ext-pdo_sqlite is not loaded in this local PHP environment.');
+        E2eDatabaseConfig::assertDriverAvailable($dsn, $expectedDriver);
+        E2eDatabaseConfig::resetDatabase($dsn);
+        if (E2eDatabaseConfig::isExternalDsn($dsn)) {
+            $this->externalDsn = $dsn;
         }
 
         // 1. Boot AdminModule alongside all 9 other official modules (11 phramecms/* packages).
         $harness = new E2eHarness($dsn);
+        $this->activeHarness = $harness;
         self::assertTrue($harness->kernel->isBooted());
 
         if ($expectedDriver === 'in_memory') {
             self::assertInstanceOf(InMemoryConnection::class, $harness->connection);
         } else {
             self::assertInstanceOf(DbalConnection::class, $harness->connection);
-            self::assertSame('sqlite', $harness->connection->driverName());
+            self::assertSame($expectedDriver, $harness->connection->driverName());
         }
 
         $bootedModuleClasses = array_map(
