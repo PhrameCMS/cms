@@ -16,6 +16,7 @@ use PhrameCms\Config\Contract\SnapshotStoreInterface;
 use PhrameCms\Config\Storage\DatabaseConfigStorage;
 use PhrameCms\Config\Storage\DatabaseSnapshotStore;
 use PhrameCms\Config\Storage\InMemoryConfigStorage;
+use PhrameCms\Core\Contract\ModuleInterface;
 use PhrameCms\Core\Contract\OperationInterface;
 use PhrameCms\Core\Kernel;
 use PhrameCms\Core\Operation\OperationBus;
@@ -46,7 +47,10 @@ final readonly class E2eHarness
     public Psr17Factory $psr17;
     public InMemoryConfigStorage $syncStorage;
 
-    public function __construct(string $connectionDsn)
+    /**
+     * @param list<ModuleInterface> $extraModules
+     */
+    public function __construct(string $connectionDsn, array $extraModules = [])
     {
         $syncStorage = new InMemoryConfigStorage();
 
@@ -69,6 +73,7 @@ final readonly class E2eHarness
             new CliModule(),
             new ProposalModule(),
             new AdminModule(),
+            ...$extraModules,
         ]);
         $this->kernel->boot();
 

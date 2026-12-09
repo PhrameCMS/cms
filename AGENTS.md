@@ -11,7 +11,7 @@
 - **RFC lifecycle**: Follow `docs/rfcs/README.md`. Never delete merged RFCs; mark them `Implemented` (and update the index in `docs/rfcs/README.md`) in the final integration PR, and treat `Implemented` RFCs as historical records rather than overriding live module code or docs.
 
 ## Dependencies
-- Resolves official `phramecms/*` modules (`^0.1`) via Packagist.
+- Resolves official `phramecms/*` modules (`^0.1` / `^0.2`) via Packagist.
 
 ## Workflow & Verification
 1. Pick issues with `status/ready` + zero open GitHub issue blockers.
