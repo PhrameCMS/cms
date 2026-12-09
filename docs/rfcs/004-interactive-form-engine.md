@@ -117,6 +117,7 @@ final readonly class FormModule implements ModuleInterface
     public const string ASSET_NAMESPACE = 'form';
     public const string SITE_SCOPE = 'site';
     public const string ADMIN_SCOPE = 'admin';
+    public const string DEFAULT_SITE_ASSETS_PREFIX = '/theme/assets';
 
     /**
      * @param list<string> $siteAssetPathPrefixes Path prefixes where form.js is enqueued when $exposeSiteAssets is true.
@@ -124,6 +125,7 @@ final readonly class FormModule implements ModuleInterface
     public function __construct(
         private bool $exposeSiteAssets = false,
         private array $siteAssetPathPrefixes = ['/'],
+        private string $siteAssetsUrlPrefix = self::DEFAULT_SITE_ASSETS_PREFIX,
         private int $maxInlineReferenceOptions = EntityReferenceOptionResolver::DEFAULT_MAX_INLINE_OPTIONS,
     ) {}
 
@@ -158,8 +160,8 @@ final readonly class FormModule implements ModuleInterface
 - Optional `phramecms/theme` bridge (auto-wired only when the corresponding `PhrameCms\Theme\Contract\*` interfaces exist):
   - When `interface_exists(SiteTemplateNamespaceProviderInterface::class)`: registers `FormSiteTemplateNamespaceProvider` mapping `['form' => FormModule::templatesDir()]` tagged `SiteTemplateNamespaceProviderInterface::SERVICE_TAG` (`phrame.site_template_namespace`). Registers **zero HTTP routes**.
   - When `interface_exists(TemplateFilterProviderInterface::class)`: registers `FormTemplateFilterProvider` providing the Twig-free `form_enum_label` filter (`scopes: []`, applying to both `site` and `admin` scopes) tagged `TemplateFilterProviderInterface::SERVICE_TAG`. Registers **zero HTTP routes**.
-  - When `$this->exposeSiteAssets && interface_exists(SiteAssetProviderInterface::class)`: registers `FormSiteAssetProvider` (namespace `'form'`, serving `form.js`, scoped to `$this->siteAssetPathPrefixes`) tagged `SiteAssetProviderInterface::SERVICE_TAG`.
-    - **Headless safety guarantee**: Because `$exposeSiteAssets` defaults to `false`, bundling `phramecms/form` in `phramecms/cms` NEVER causes RFC 003's `ThemeRouteProvider` to register `/theme/assets/*` routes on headless sites, and never injects `form.js` onto read-only public pages that do not use repeaters, color toggles, or auto-slug. Public themes or custom form modules that want `form.js` either enable `new FormModule(exposeSiteAssets: true, siteAssetPathPrefixes: ['/contact', '/profile'])` or tag `new FormSiteAssetProvider(pathPrefixes: ['/contact'])` directly in their own module.
+  - When `$this->exposeSiteAssets && interface_exists(SiteAssetProviderInterface::class)`: registers `FormSiteAssetProvider` (namespace `'form'`, serving `form.js` at `<siteAssetsUrlPrefix>/ext/form/form.js`, scoped to `$this->siteAssetPathPrefixes` with configurable `$assetsUrlPrefix = $this->siteAssetsUrlPrefix` to align with RFC 003's `ThemeModule::$siteAssetsUrlPrefix`) tagged `SiteAssetProviderInterface::SERVICE_TAG`.
+    - **Headless safety guarantee**: Because `$exposeSiteAssets` defaults to `false`, bundling `phramecms/form` in `phramecms/cms` NEVER causes RFC 003's `ThemeRouteProvider` to register `/theme/assets/*` routes on headless sites, and never injects `form.js` onto read-only public pages that do not use repeaters, color toggles, or auto-slug. Public themes or custom form modules that want `form.js` either enable `new FormModule(exposeSiteAssets: true, siteAssetPathPrefixes: ['/contact', '/profile'])` or tag `new FormSiteAssetProvider(pathPrefixes: ['/contact'], assetsUrlPrefix: '/theme/assets')` directly in their own module.
 - `AdminModule` (which depends on both `ThemeModule` and `FormModule`) wires its own isolated **`admin`-scoped** services:
   - `AdminModule::FORM_MAPPER_SERVICE` (`'phrame.admin.form_mapper'`): `SchemaFormMapper` with `defaultScope: FormModule::ADMIN_SCOPE` (`'admin'`).
   - `AdminModule::FORM_VIEW_BUILDER_SERVICE` (`'phrame.admin.form_view_builder'`): `FormViewBuilder` with `defaultScope: FormModule::ADMIN_SCOPE` (`'admin'`).
@@ -261,7 +263,7 @@ interface RepeaterItemFieldFormWidgetInterface extends FieldFormWidgetInterface
   - `public ?string $scope = null` — validated against `/\A[a-z][a-z0-9_]*\z/` when non-null (typically `'admin'` or `'site'`).
   - `FieldWidgetContext::fromDescriptor(FormFieldDescriptor $descriptor, ?string $scope = null): self`.
 - **`FieldCoercionResult::delegate()` for presentation-only widgets:**
-  - Adds a `FieldCoercionResult::delegate()` factory (`isDelegated(): bool`) alongside `value()`, `empty()`, and `errors()`. When a widget returns `FieldCoercionResult::delegate()` from `coerce()` (or `null` from `formatForForm()`), `SchemaFormMapper` and `FormViewBuilder` seamlessly fall back to built-in coercion and formatting — eliminating duplicate JSON/text/scalar logic in presentation-only widgets (such as Admin's Markdown and JSON toolbars or third-party rating/tag-chip widgets). Because PHP 8.5 supports covariant return types, widgets returning `: string` from `formatForForm()` remain valid implementations of `: ?string`.
+  - Adds a `FieldCoercionResult::delegate()` factory (`isDelegated(): bool`) alongside `value()`, `empty()`, and `errors()`. `FieldCoercionResult::isEmpty()` MUST return `false` for `delegate()` (so callers never confuse delegation with an empty submission), while `isValid()` returns `true`. When a widget returns `FieldCoercionResult::delegate()` from `coerce()`, `SchemaFormMapper` seamlessly falls through to its built-in coercion for the field. Likewise, when a widget returns `null` from `formatForForm()` (valid alongside `: string` implementations via PHP 8.5 return-type covariance), `FormViewBuilder` falls back to its built-in formatting — including populating `checked` for `boolean` fields and `color_enabled` / hex normalization for `color` fields rather than skipping those branches solely because `$widget !== null`. This eliminates duplicate JSON/text/scalar logic in presentation-only widgets (such as Admin's Markdown and JSON toolbars or third-party rating/tag-chip widgets).
 - **Two-tier deterministic resolution (`FieldWidgetResolver::resolve()`):**
   1. First matching `ContextAwareFieldFormWidgetInterface` where `$widget->supportsContext($context)` returns `true` (preserving container priority order).
   2. Otherwise, first matching non-context-aware `FieldFormWidgetInterface` where `$widget->supports($context->fieldType)` returns `true`.
@@ -471,7 +473,7 @@ final readonly class FormProcessor
     ): FormView;
 
     /**
-     * @param array<string, mixed> $rawBody Raw parsed form body (e.g. from RequestHelper::parsedBody()).
+     * @param array<array-key, mixed> $rawBody Raw parsed form body (e.g. from RequestHelper::extractFormData()).
      * @param (callable(array<string, mixed>): ValidationResult)|null $customValidator
      * @param array<string, EntityReferenceOptions> $referenceOptions
      */
@@ -490,16 +492,16 @@ final readonly class FormProcessor
 
 **`FormDefinition` constructor invariants (all throw `FormException`):**
 - `$id`: must match `/\A[a-z][a-z0-9_]*\z/`.
-- `$action`: must be `''` or a same-origin relative path matching `/\A\/(?!\/)[^\x00-\x1F\x7F]*\z/` (rejects `http://`, `https://`, `//`, `javascript:`, `data:`, and control characters with zero dependency on `phramecms/routing`).
+- `$action`: must be `''` or a same-origin relative path matching `/\A\/(?![\/\\\\])[^\x00-\x1F\x7F]*\z/` (rejects `http://`, `https://`, protocol-relative `//`, backslash-relative `/\`, `javascript:`, `data:`, and control characters, matching `SafeUrlValidator::RELATIVE_PATH_REGEX` with zero dependency on `phramecms/routing`).
 - `$method`: must be strictly `'POST'` or `'GET'`.
 - `$fieldNamePrefix`: must be `''` or match `/\A[a-z][a-z0-9_]*\z/`.
 - `$idPrefix`: when non-null, must match `/\A[a-zA-Z][a-zA-Z0-9_-]*\z/`.
 - `$csrfFieldName`: must match `/\A[a-zA-Z_][a-zA-Z0-9_-]*\z/`.
 - `$scope`: when non-null, must match `/\A[a-z][a-z0-9_]*\z/`.
-- `$descriptors`: duplicate `$descriptor->name` entries are rejected eagerly.
+- `$descriptors`: duplicate `$descriptor->name` entries are rejected eagerly; additionally, when `$method === 'POST'` and `$fieldNamePrefix === ''`, any `$descriptor->name === $csrfFieldName` is rejected eagerly to prevent silent duplicate `<input name="_csrf">` collisions.
 
 **`FormProcessor::process()` execution pipeline:**
-1. Extract field inputs: if `$definition->fieldNamePrefix !== ''`, take `$rawBody[$definition->fieldNamePrefix]` when it is an array (otherwise `[]`); if `''`, use `$rawBody` directly.
+1. Extract and normalize string-keyed field inputs (`array<string, mixed>`): if `$definition->fieldNamePrefix !== ''`, take `$rawBody[$definition->fieldNamePrefix]` when it is an array (filtering to string keys; otherwise `[]`); if `''`, filter `$rawBody` to string keys directly. This accepts `array<array-key, mixed>` directly from PSR-7 `getParsedBody()` or `RequestHelper::extractFormData()` cleanly under PHPStan `max`.
 2. Coerce via `SchemaFormMapper::coerceFullUpdateSubmission()` (when `$fullUpdate === true`) or `SchemaFormMapper::coerceSubmission(..., rejectEmptyRequired: true)` (when `$fullUpdate === false`), using `$definition->scope`.
 3. If coercion succeeds and `$definition->jsonSchema !== null`, validate `$coerced` with `$this->schemaValidator->validate($coerced, $definition->jsonSchema)`.
 4. If still valid and `$customValidator !== null`, invoke `$customValidator($coerced)` returning a `ValidationResult`.
@@ -529,7 +531,7 @@ When `phramecms/theme` is installed, `@form` provides clean, accessible, semanti
 | :--- | :--- | :--- | :--- |
 | **CSRF on Public Forms** | Cross-site `POST` to a public contact/profile/submission form | `phramecms/routing::CsrfMiddleware` (public unauthenticated routes) and `phramecms/user::SessionAuthMiddleware` (authenticated `SessionRoute`) enforce CSRF verification at the HTTP layer; `FormView` + `@form/form.html.twig` render the `_csrf` hidden field when given the middleware token | `CsrfMiddleware`, `SessionAuthMiddleware`, `FormView` |
 | **Password Echo / Credential Leak** | Validation error re-rendering a submitted `password` field back into HTML `value="..."` | `FormViewBuilder` unconditionally clears `'value' => ''` (and `'values' => ['']`) for any field with `inputType === 'password'` before template rendering | `FormViewBuilder` |
-| **Form Action Injection / Open Post** | Untrusted or external `$action` (`javascript:...`, `//evil.example`, `https://evil.example/steal`) passed to `FormDefinition` | `FormDefinition` validates `$action` strictly as `''` or a same-origin relative path matching `/\A\/(?!\/)[^\x00-\x1F\x7F]*\z/` | `FormDefinition` |
+| **Form Action Injection / Open Post** | Untrusted or external `$action` (`javascript:...`, `//evil.example`, `/\evil.example`, `https://evil.example/steal`) passed to `FormDefinition` | `FormDefinition` validates `$action` strictly as `''` or a same-origin relative path matching `/\A\/(?![\/\\\\])[^\x00-\x1F\x7F]*\z/` (rejecting both `//` and `/\`, matching `SafeUrlValidator::RELATIVE_PATH_REGEX`) | `FormDefinition` |
 | **Cross-Surface Widget Leakage** | Admin-only widget (e.g., Admin Markdown/JSON editor or `/admin/media` picker) rendering inside a public site form | `FieldWidgetContext::$scope` (`'admin'` vs. `'site'`) gates `ContextAwareFieldFormWidgetInterface::supportsContext()`; `FormModule` defaults `SchemaFormMapper` and `FormViewBuilder` to `'site'`, while `AdminModule` wires dedicated `'admin'`-scoped instances | `FieldWidgetContext`, `FieldWidgetResolver`, `FormModule`, `AdminModule` |
 | **XSS via Form Values, Labels, or Errors** | Untrusted raw submission echoed back on validation error | `@form` templates render through `phramecms/theme`'s `TwigTemplateRenderer` (`autoescape: 'html'`, `strict_variables: true`); `FormFieldDescriptor` rejects control characters in `placeholder`/`autocomplete`; `FormDefinition` restricts `fieldNamePrefix`, `idPrefix`, and `csrfFieldName` to strict identifier patterns | `TwigTemplateRenderer`, `FormDefinition`, `FormFieldDescriptor` |
 | **Mass Assignment / Type Confusion** | Extra POST keys or unexpected nested arrays injected into `$rawBody` | `SchemaFormMapper` iterates strictly over declared `$descriptors` (ignoring undeclared keys), enforces strict scalar/numeric/boolean/JSON/color/datetime coercion, and `FormProcessor` validates against optional `$jsonSchema` | `SchemaFormMapper`, `FormProcessor` |
@@ -562,7 +564,7 @@ When `phramecms/theme` is installed, `@form` provides clean, accessible, semanti
 - **Diff & revision helpers**: `buildDiffPreview()`, `buildRevisionFieldDiff()`, and `formatDisplayValue()` move from `FormViewBuilder` into `PhrameCms\Admin\Http\DiffViewBuilder` (alongside `buildConfigDiff()` and `buildObjectDiff()`).
 - **Admin-scoped rich editor widgets**:
   - `PhrameCms\Admin\Widget\AdminMarkdownFieldWidget` (`ContextAwareFieldFormWidgetInterface` + `RepeaterItemFieldFormWidgetInterface`, matching `$context->scope === FormModule::ADMIN_SCOPE && $context->fieldType === 'text' && $context->textFormat === 'markdown'`).
-  - `PhrameCms\Admin\Widget\AdminJsonFieldWidget` (`ContextAwareFieldFormWidgetInterface` + `RepeaterItemFieldFormWidgetInterface`, matching `$context->scope === FormModule::ADMIN_SCOPE && ($context->fieldType === 'json' || $context->schemaType === 'object' || $context->schemaType === 'array')`).
+  - `PhrameCms\Admin\Widget\AdminJsonFieldWidget` (`ContextAwareFieldFormWidgetInterface` + `RepeaterItemFieldFormWidgetInterface`, matching strictly `$context->scope === FormModule::ADMIN_SCOPE && $context->fieldType === 'json'`). Restricting Tier-1 matching to `fieldType === 'json'` ensures built-in `json` fields and standalone JSON Schema `object`/`array` properties (inferred as `'json'` by `SchemaFormMapper`) receive Admin's JSON toolbar without shadowing custom `object`/`array`-backed `FieldFormWidgetInterface` implementations such as `MoneyFieldWidget` (`fieldType: 'money'`). Any unknown custom `object`/`array` field with no custom widget can still fall back cleanly to the JSON editor in Admin's template when `field.input_type == 'json' and not field.has_custom_widget`.
   - Both return `FieldCoercionResult::delegate()` from `coerce()` and `null` from `formatForForm()` so they inherit `SchemaFormMapper` and `FormViewBuilder`'s built-in `text`/`json` coercion and formatting with zero duplication, while rendering Admin's Markdown toolbar/preview and JSON status/formatter partials and keeping their rich toolbar JS in `admin/assets/admin.js`. Generic repeater/color/slug JS is served from `FormModule::assetsDir() . '/form.js'` via `FormAdminAssetProvider`.
 - **`AdminPresenter::humanizeEnumValue()`**: Delegates to `PhrameCms\Form\EnumLabelFormatter::humanize()` so Admin and `@form` share one canonical humanization implementation.
 - **`admin/templates/partials/form_fields.html.twig`**: Either delegates directly to `@form/fields.html.twig` (with Admin CSS styling `phrame-form-*` classes) or remains an Admin-styled template consuming the exact same `FormViewBuilder` view-model contract.
@@ -609,7 +611,7 @@ final readonly class ContactController
     {
         $submission = $this->forms->process(
             definition: self::definition(),
-            rawBody: RequestHelper::parsedBody($request),
+            rawBody: RequestHelper::extractFormData($request),
             csrfToken: $this->csrfToken($request),
         );
 
