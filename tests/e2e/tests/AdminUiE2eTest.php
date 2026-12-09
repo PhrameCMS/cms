@@ -243,12 +243,13 @@ final class AdminUiE2eTest extends TestCase
         self::assertIsString($articleId);
         self::assertSame('draft', $draftedEntity['state']);
 
-        // 5. Unauthenticated request to /admin redirects to /admin/login; Human logs in via POST /admin/login.
+        // 5. Unauthenticated request to /admin redirects to /admin/login; POST without CSRF is rejected (403);
+        //    Human logs in via GET /admin/login + POST /admin/login with valid CSRF token.
         $unauthResp = $harness->adminRequest('GET', '/admin/content/content/article');
         self::assertSame(302, $unauthResp->getStatusCode());
         self::assertSame('/admin/login', $unauthResp->getHeaderLine('Location'));
 
-        $loginResp = $harness->adminRequest(
+        $noCsrfLoginResp = $harness->adminRequest(
             method: 'POST',
             uri: '/admin/login',
             formData: [
@@ -256,6 +257,9 @@ final class AdminUiE2eTest extends TestCase
                 'password' => $humanPassword,
             ],
         );
+        self::assertSame(403, $noCsrfLoginResp->getStatusCode());
+
+        $loginResp = $harness->adminLogin('editorial_human', $humanPassword);
         self::assertSame(302, $loginResp->getStatusCode());
         self::assertSame('/admin', $loginResp->getHeaderLine('Location'));
         $setCookie = $loginResp->getHeaderLine('Set-Cookie');
@@ -624,14 +628,7 @@ final class AdminUiE2eTest extends TestCase
         self::assertSame('data:text/html,<script>alert(1)</script>', $resolver->resolveForRecord($unsafeDataRecord));
 
         // 2. Log in to Admin UI and verify sanitized "View on site" links on Content List & Edit views.
-        $loginResp = $harness->adminRequest(
-            method: 'POST',
-            uri: '/admin/login',
-            formData: [
-                'username' => 'url_editor',
-                'password' => $humanPassword,
-            ],
-        );
+        $loginResp = $harness->adminLogin('url_editor', $humanPassword);
         self::assertSame(302, $loginResp->getStatusCode());
         $sessionCookie = E2eHarness::extractCookieValue($loginResp);
         self::assertNotSame('', $sessionCookie);

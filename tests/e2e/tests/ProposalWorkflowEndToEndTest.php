@@ -756,14 +756,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
 
     private function loginAdminHuman(E2eHarness $harness, string $username, string $password): string
     {
-        $loginResp = $harness->adminRequest(
-            method: 'POST',
-            uri: '/admin/login',
-            formData: [
-                'username' => $username,
-                'password' => $password,
-            ],
-        );
+        $loginResp = $harness->adminLogin($username, $password);
         self::assertSame(302, $loginResp->getStatusCode());
         self::assertSame('/admin', $loginResp->getHeaderLine('Location'));
 
