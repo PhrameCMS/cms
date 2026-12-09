@@ -1,6 +1,6 @@
 # PhrameCMS — RFC 003: Shared Theming & View Layer (`phramecms/theme`)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Target Package(s)**: `phramecms/theme` (`PhrameCms\Theme\`), `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton`
 - **Tracking Issue**: [`PhrameCMS/cms#12`](https://github.com/PhrameCMS/cms/issues/12)
 - **Shipped Prerequisites (`v0.2.0` / `v0.2.1`)**:
