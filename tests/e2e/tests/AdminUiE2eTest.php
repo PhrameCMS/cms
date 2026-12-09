@@ -18,9 +18,13 @@ use PhrameCms\Database\Driver\DbalConnection;
 use PhrameCms\Database\Driver\InMemoryConnection;
 use PhrameCms\E2e\Tests\Support\E2eDatabaseConfig;
 use PhrameCms\E2e\Tests\Support\E2eHarness;
+use PhrameCms\E2e\Tests\Support\PublicArticleUrlModule;
+use PhrameCms\Entity\Contract\EntityRepositoryInterface;
 use PhrameCms\Entity\EntityModule;
+use PhrameCms\Entity\Url\EntityUrlResolver;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
+use PhrameCms\Routing\Middleware\SecurityHeadersMiddleware;
 use PhrameCms\Routing\RoutingModule;
 use PhrameCms\User\Security\AuthenticatedActor;
 use PhrameCms\User\UserModule;
@@ -267,6 +271,10 @@ final class AdminUiE2eTest extends TestCase
         self::assertSame(200, $dashboardResp->getStatusCode());
         self::assertSame(AdminResponder::HTML_CONTENT_TYPE, $dashboardResp->getHeaderLine('Content-Type'));
         self::assertSame(
+            SecurityHeadersMiddleware::DEFAULT_CONTENT_SECURITY_POLICY,
+            AdminSecurityHeadersMiddleware::CONTENT_SECURITY_POLICY,
+        );
+        self::assertSame(
             AdminSecurityHeadersMiddleware::CONTENT_SECURITY_POLICY,
             $dashboardResp->getHeaderLine('Content-Security-Policy'),
         );
@@ -281,6 +289,34 @@ final class AdminUiE2eTest extends TestCase
         self::assertSame(
             AdminSecurityHeadersMiddleware::REFERRER_POLICY,
             $dashboardResp->getHeaderLine('Referrer-Policy'),
+        );
+        self::assertSame(
+            AdminSecurityHeadersMiddleware::HTML_CACHE_CONTROL,
+            $dashboardResp->getHeaderLine('Cache-Control'),
+        );
+
+        // Verify AdminSecurityHeadersMiddleware wrapper also preserves asset security and cache headers.
+        $assetResp = $harness->adminRequest('GET', '/admin/assets/admin.css');
+        self::assertSame(200, $assetResp->getStatusCode());
+        self::assertSame(
+            AdminSecurityHeadersMiddleware::CONTENT_SECURITY_POLICY,
+            $assetResp->getHeaderLine('Content-Security-Policy'),
+        );
+        self::assertSame(
+            AdminSecurityHeadersMiddleware::X_FRAME_OPTIONS,
+            $assetResp->getHeaderLine('X-Frame-Options'),
+        );
+        self::assertSame(
+            AdminSecurityHeadersMiddleware::X_CONTENT_TYPE_OPTIONS,
+            $assetResp->getHeaderLine('X-Content-Type-Options'),
+        );
+        self::assertSame(
+            AdminSecurityHeadersMiddleware::REFERRER_POLICY,
+            $assetResp->getHeaderLine('Referrer-Policy'),
+        );
+        self::assertSame(
+            AdminSecurityHeadersMiddleware::ASSET_CACHE_CONTROL,
+            $assetResp->getHeaderLine('Cache-Control'),
         );
 
         $dashboardHtml = (string) $dashboardResp->getBody();
@@ -436,5 +472,202 @@ final class AdminUiE2eTest extends TestCase
 
         self::assertTrue($foundAgentCreate, 'Expected successful agent entity.create record in audit trail.');
         self::assertTrue($foundHumanTransition, 'Expected successful human entity.transition record in audit trail.');
+    }
+
+    #[DataProvider('connectionProvider')]
+    public function testEntityUrlProviderIntegratesEndToEndWithEntityUrlResolverAndAdminContentViews(
+        string $dsn,
+        string $expectedDriver,
+    ): void {
+        E2eDatabaseConfig::assertDriverAvailable($dsn, $expectedDriver);
+        E2eDatabaseConfig::resetDatabase($dsn);
+        if (E2eDatabaseConfig::isExternalDsn($dsn)) {
+            $this->externalDsn = $dsn;
+        }
+
+        $harness = new E2eHarness($dsn, [new PublicArticleUrlModule()]);
+        $this->activeHarness = $harness;
+        self::assertTrue($harness->kernel->isBooted());
+
+        $bootstrapAdmin = new AuthenticatedActor('bootstrap-admin', ActorType::Human, ['*']);
+
+        $roleResult = $harness->operationBus->execute(new OperationRequest(
+            operation: 'role.create',
+            input: [
+                'name' => 'admin',
+                'label' => 'Administrator',
+                'permissions' => ['*'],
+            ],
+            context: new ExecutionContext($bootstrapAdmin, 'url-e2e-role'),
+        ));
+        $adminRole = E2eHarness::requireStringMap($roleResult->data['role'], 'admin role');
+        $adminRoleId = $adminRole['id'];
+        self::assertIsString($adminRoleId);
+
+        $humanPassword = 'human-url-test-secret';
+        $harness->operationBus->execute(new OperationRequest(
+            operation: 'user.create',
+            input: [
+                'username' => 'url_editor',
+                'email' => 'url-editor@phramecms.test',
+                'password' => $humanPassword,
+                'role_ids' => [$adminRoleId],
+            ],
+            context: new ExecutionContext($bootstrapAdmin, 'url-e2e-user'),
+        ));
+
+        $harness->operationBus->execute(new OperationRequest(
+            operation: 'entity_type.create',
+            input: ['id' => 'content', 'label' => 'Content'],
+            context: new ExecutionContext($bootstrapAdmin, 'url-e2e-type'),
+        ));
+        $harness->operationBus->execute(new OperationRequest(
+            operation: 'bundle.create',
+            input: [
+                'entity_type' => 'content',
+                'id' => 'article',
+                'label' => 'Article',
+                'default_state' => 'draft',
+            ],
+            context: new ExecutionContext($bootstrapAdmin, 'url-e2e-bundle'),
+        ));
+
+        foreach (
+            [
+                ['name' => 'title', 'type' => 'string', 'label' => 'Title'],
+                ['name' => 'slug', 'type' => 'slug', 'label' => 'Slug'],
+            ] as $idx => $field
+        ) {
+            $harness->operationBus->execute(new OperationRequest(
+                operation: 'field_storage.create',
+                input: [
+                    'entity_type' => 'content',
+                    'name' => $field['name'],
+                    'type' => $field['type'],
+                    'cardinality' => 1,
+                ],
+                context: new ExecutionContext($bootstrapAdmin, 'url-e2e-storage-' . $idx),
+            ));
+            $harness->operationBus->execute(new OperationRequest(
+                operation: 'field_instance.attach',
+                input: [
+                    'entity_type' => 'content',
+                    'bundle' => 'article',
+                    'field_name' => $field['name'],
+                    'label' => $field['label'],
+                    'required' => true,
+                ],
+                context: new ExecutionContext($bootstrapAdmin, 'url-e2e-instance-' . $idx),
+            ));
+        }
+
+        $createArticle = static function (string $title, string $slug, bool $publish) use ($harness, $bootstrapAdmin): string {
+            $created = $harness->operationBus->execute(new OperationRequest(
+                operation: 'entity.create',
+                input: [
+                    'entity_type' => 'content',
+                    'bundle' => 'article',
+                    'fields' => ['title' => $title, 'slug' => $slug],
+                ],
+                context: new ExecutionContext($bootstrapAdmin, 'url-e2e-create-' . $slug),
+            ));
+            $entity = E2eHarness::requireStringMap($created->data['entity'], 'created article');
+            $id = $entity['id'];
+            self::assertIsString($id);
+
+            if ($publish) {
+                $harness->operationBus->execute(new OperationRequest(
+                    operation: 'entity.transition',
+                    input: [
+                        'id' => $id,
+                        'state' => 'published',
+                    ],
+                    context: new ExecutionContext($bootstrapAdmin, 'url-e2e-publish-' . $slug),
+                ));
+            }
+
+            return $id;
+        };
+
+        $publishedId = $createArticle('Launch Guide', 'launch-guide', true);
+        $draftId = $createArticle('Unpublished Draft', 'unpublished-draft', false);
+        $unsafeJsId = $createArticle('Unsafe JS Article', 'unsafe-js', true);
+        $unsafeProtoId = $createArticle('Unsafe Protocol-Relative Article', 'unsafe-proto', true);
+        $unsafeDataId = $createArticle('Unsafe Data Article', 'unsafe-data', true);
+
+        // 1. Verify EntityUrlResolver discovers the tagged provider from PublicArticleUrlModule.
+        $resolver = $harness->kernel->container()->get(EntityUrlResolver::class);
+        self::assertInstanceOf(EntityUrlResolver::class, $resolver);
+
+        $entityRepository = $harness->kernel->container()->get(EntityRepositoryInterface::class);
+        self::assertInstanceOf(EntityRepositoryInterface::class, $entityRepository);
+
+        $publishedRecord = $entityRepository->findById($publishedId);
+        self::assertNotNull($publishedRecord);
+        self::assertSame('/articles/launch-guide', $resolver->resolveForRecord($publishedRecord));
+
+        $draftRecord = $entityRepository->findById($draftId);
+        self::assertNotNull($draftRecord);
+        self::assertNull($resolver->resolveForRecord($draftRecord));
+
+        // Confirm the provider emits the unsafe URLs before Admin sanitizes them via SafeUrlValidator.
+        $unsafeJsRecord = $entityRepository->findById($unsafeJsId);
+        self::assertNotNull($unsafeJsRecord);
+        self::assertSame('javascript:alert(1)', $resolver->resolveForRecord($unsafeJsRecord));
+
+        $unsafeProtoRecord = $entityRepository->findById($unsafeProtoId);
+        self::assertNotNull($unsafeProtoRecord);
+        self::assertSame('//evil.example/phish', $resolver->resolveForRecord($unsafeProtoRecord));
+
+        $unsafeDataRecord = $entityRepository->findById($unsafeDataId);
+        self::assertNotNull($unsafeDataRecord);
+        self::assertSame('data:text/html,<script>alert(1)</script>', $resolver->resolveForRecord($unsafeDataRecord));
+
+        // 2. Log in to Admin UI and verify sanitized "View on site" links on Content List & Edit views.
+        $loginResp = $harness->adminRequest(
+            method: 'POST',
+            uri: '/admin/login',
+            formData: [
+                'username' => 'url_editor',
+                'password' => $humanPassword,
+            ],
+        );
+        self::assertSame(302, $loginResp->getStatusCode());
+        $sessionCookie = E2eHarness::extractCookieValue($loginResp);
+        self::assertNotSame('', $sessionCookie);
+
+        $listResp = $harness->adminRequest('GET', '/admin/content/content/article', $sessionCookie);
+        self::assertSame(200, $listResp->getStatusCode());
+        $listHtml = (string) $listResp->getBody();
+
+        self::assertStringContainsString('href="/articles/launch-guide"', $listHtml);
+        self::assertSame(1, substr_count($listHtml, 'View on site'));
+        self::assertStringNotContainsString('javascript:alert(1)', $listHtml);
+        self::assertStringNotContainsString('//evil.example/phish', $listHtml);
+        self::assertStringNotContainsString('data:text/html', $listHtml);
+
+        $publishedEditResp = $harness->adminRequest(
+            'GET',
+            sprintf('/admin/content/content/article/%s/edit', $publishedId),
+            $sessionCookie,
+        );
+        self::assertSame(200, $publishedEditResp->getStatusCode());
+        $publishedEditHtml = (string) $publishedEditResp->getBody();
+        self::assertStringContainsString('href="/articles/launch-guide"', $publishedEditHtml);
+        self::assertStringContainsString('View on site', $publishedEditHtml);
+
+        foreach ([$draftId, $unsafeJsId, $unsafeProtoId, $unsafeDataId] as $nonLinkEntityId) {
+            $editResp = $harness->adminRequest(
+                'GET',
+                sprintf('/admin/content/content/article/%s/edit', $nonLinkEntityId),
+                $sessionCookie,
+            );
+            self::assertSame(200, $editResp->getStatusCode());
+            $editHtml = (string) $editResp->getBody();
+            self::assertStringNotContainsString('View on site', $editHtml);
+            self::assertStringNotContainsString('javascript:alert(1)', $editHtml);
+            self::assertStringNotContainsString('//evil.example/phish', $editHtml);
+            self::assertStringNotContainsString('data:text/html', $editHtml);
+        }
     }
 }

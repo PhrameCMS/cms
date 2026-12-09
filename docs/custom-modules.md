@@ -156,9 +156,9 @@ final readonly class CatalogModule implements ModuleInterface
 
 ---
 
-## 3. Authoritative Service Tag Reference (All 13 Tags)
+## 3. Authoritative Service Tag Reference (All 14 Tags)
 
-All 13 official service tags are discovered automatically by their owning module during container construction or boot.
+All 14 official service tags are discovered automatically by their owning module during container construction or boot.
 
 | # | Tag String | Constant | Interface FQCN | Package |
 | :-: | :--- | :--- | :--- | :--- |
@@ -166,15 +166,16 @@ All 13 official service tags are discovered automatically by their owning module
 | 2 | `phrame.event_subscriber` | `PhrameCms\Core\Contract\EventSubscriberInterface::SERVICE_TAG` | `PhrameCms\Core\Contract\EventSubscriberInterface` | `phramecms/core` |
 | 3 | `phrame.schema_installer` | `PhrameCms\Database\Contract\SchemaInstallerInterface::SERVICE_TAG` | `PhrameCms\Database\Contract\SchemaInstallerInterface` | `phramecms/database` |
 | 4 | `phrame.field_type` | `PhrameCms\Entity\Contract\FieldTypeInterface::SERVICE_TAG` | `PhrameCms\Entity\Contract\FieldTypeInterface` | `phramecms/entity` |
-| 5 | `phrame.route_provider` | `PhrameCms\Routing\Contract\RouteProviderInterface::SERVICE_TAG` | `PhrameCms\Routing\Contract\RouteProviderInterface` | `phramecms/routing` |
-| 6 | `phrame.http_middleware` | `PhrameCms\Routing\HttpKernel::MIDDLEWARE_TAG` | `Psr\Http\Server\MiddlewareInterface` | `phramecms/routing` |
-| 7 | `phrame.config_schema` | `PhrameCms\Config\Contract\ConfigSchemaProviderInterface::SERVICE_TAG` | `PhrameCms\Config\Contract\ConfigSchemaProviderInterface` | `phramecms/config` |
-| 8 | `phrame.cli_command` | `PhrameCms\Cli\CliApplication::COMMAND_TAG` | `PhrameCms\Cli\Contract\CommandInterface` | `phramecms/cli` |
-| 9 | `phrame.mcp_resource_provider` | `PhrameCms\Mcp\Contract\McpResourceProviderInterface::SERVICE_TAG` | `PhrameCms\Mcp\Contract\McpResourceProviderInterface` | `phramecms/mcp` |
-| 10 | `phrame.admin_menu` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface` | `phramecms/admin` |
-| 11 | `phrame.admin_theme` | `PhrameCms\Admin\Contract\AdminThemeInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminThemeInterface` | `phramecms/admin` |
-| 12 | `phrame.admin_template_namespace` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface` | `phramecms/admin` |
-| 13 | `phrame.admin_field_widget` | `PhrameCms\Admin\Contract\FieldFormWidgetInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\FieldFormWidgetInterface` | `phramecms/admin` |
+| 5 | `phrame.entity_url_provider` | `PhrameCms\Entity\Contract\EntityUrlProviderInterface::SERVICE_TAG` | `PhrameCms\Entity\Contract\EntityUrlProviderInterface` | `phramecms/entity` |
+| 6 | `phrame.route_provider` | `PhrameCms\Routing\Contract\RouteProviderInterface::SERVICE_TAG` | `PhrameCms\Routing\Contract\RouteProviderInterface` | `phramecms/routing` |
+| 7 | `phrame.http_middleware` | `PhrameCms\Routing\HttpKernel::MIDDLEWARE_TAG` | `Psr\Http\Server\MiddlewareInterface` | `phramecms/routing` |
+| 8 | `phrame.config_schema` | `PhrameCms\Config\Contract\ConfigSchemaProviderInterface::SERVICE_TAG` | `PhrameCms\Config\Contract\ConfigSchemaProviderInterface` | `phramecms/config` |
+| 9 | `phrame.cli_command` | `PhrameCms\Cli\CliApplication::COMMAND_TAG` | `PhrameCms\Cli\Contract\CommandInterface` | `phramecms/cli` |
+| 10 | `phrame.mcp_resource_provider` | `PhrameCms\Mcp\Contract\McpResourceProviderInterface::SERVICE_TAG` | `PhrameCms\Mcp\Contract\McpResourceProviderInterface` | `phramecms/mcp` |
+| 11 | `phrame.admin_menu` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface` | `phramecms/admin` |
+| 12 | `phrame.admin_theme` | `PhrameCms\Admin\Contract\AdminThemeInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminThemeInterface` | `phramecms/admin` |
+| 13 | `phrame.admin_template_namespace` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface` | `phramecms/admin` |
+| 14 | `phrame.admin_field_widget` | `PhrameCms\Admin\Contract\FieldFormWidgetInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\FieldFormWidgetInterface` | `phramecms/admin` |
 
 ### 3.1 `phrame.operation` (`OperationInterface`)
 
@@ -349,15 +350,47 @@ final readonly class MoneyFieldType implements FieldTypeInterface
 // $builder->autowire(MoneyFieldType::class, [FieldTypeInterface::SERVICE_TAG]);
 ```
 
-### 3.5 `phrame.route_provider` (`RouteProviderInterface`)
+### 3.5 `phrame.entity_url_provider` (`EntityUrlProviderInterface`)
 
-Adds HTTP routes to `HttpKernel`'s `RouteCollection`.
+Resolves canonical public URLs for entities without depending on `phramecms/admin`. `EntityModule` collects all tagged providers in descending priority order (FIFO ties) into the `PhrameCms\Entity\Url\EntityUrlResolver` singleton (`resolve()` / `resolveForRecord()`), returning the first non-null, non-empty trimmed URL. Used by public themes, sitemaps, and Admin UI "View on site" links (which sanitize resolved URLs via `PhrameCms\Routing\Http\SafeUrlValidator::sanitizeUrl()`).
 
 ```php
-use PhrameCms\Admin\AdminModule;
+use PhrameCms\Entity\Contract\EntityUrlProviderInterface;
+use PhrameCms\Entity\Workflow\WorkflowState;
+
+final readonly class ArticleUrlProvider implements EntityUrlProviderInterface
+{
+    public function resolveUrl(
+        string $entityType,
+        string $bundle,
+        string $id,
+        array $fields,
+        string $state,
+    ): ?string {
+        if ($entityType !== 'content' || $bundle !== 'article' || $state !== WorkflowState::Published->value) {
+            return null;
+        }
+
+        $slug = is_string($fields['slug'] ?? null) ? trim($fields['slug']) : '';
+
+        return $slug !== '' ? '/articles/' . rawurlencode($slug) : null;
+    }
+}
+// Registration:
+// $builder->autowire(ArticleUrlProvider::class, [EntityUrlProviderInterface::SERVICE_TAG]);
+```
+
+### 3.6 `phrame.route_provider` (`RouteProviderInterface`)
+
+Adds HTTP routes to `HttpKernel`'s `RouteCollection`. Prefer `PhrameCms\Routing\SessionRoute` for custom non-admin session-authenticated routes and `PhrameCms\Admin\Routing\AdminRoute` for `/admin/*` session routes.
+
+```php
+use PhrameCms\Admin\Routing\AdminRoute;
 use PhrameCms\Routing\Contract\RouteProviderInterface;
 use PhrameCms\Routing\Route;
 use PhrameCms\Routing\RouteCollection;
+use PhrameCms\Routing\SessionRoute;
+use PhrameCms\User\Http\SessionAuthMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -375,13 +408,17 @@ final readonly class AcmeRouteProvider implements RouteProviderInterface
             meta: ['public' => true],
         ));
 
-        $routes->add(new Route(
+        $routes->add(SessionRoute::get(
+            name: 'acme.account',
+            path: '/account',
+            handler: fn(ServerRequestInterface $r): ResponseInterface => $this->controller->account($r),
+            sessionAuthMiddlewareId: SessionAuthMiddleware::class,
+        ));
+
+        $routes->add(AdminRoute::get(
             name: 'acme.admin',
-            methods: ['GET'],
             path: '/admin/acme',
             handler: fn(ServerRequestInterface $r): ResponseInterface => $this->controller->adminPage($r),
-            middlewares: [AdminModule::SESSION_AUTH_MIDDLEWARE_SERVICE],
-            meta: ['auth' => 'session'],
         ));
     }
 }
@@ -389,9 +426,9 @@ final readonly class AcmeRouteProvider implements RouteProviderInterface
 // $builder->autowire(AcmeRouteProvider::class, [RouteProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.6 `phrame.http_middleware` (`Psr\Http\Server\MiddlewareInterface`)
+### 3.7 `phrame.http_middleware` (`Psr\Http\Server\MiddlewareInterface`)
 
-Adds global PSR-15 middleware to `HttpKernel`. Use `$builder->tag(..., priority: ...)` to control execution order (higher priority executes first).
+Adds global PSR-15 middleware to `HttpKernel`. Use `$builder->tag(..., priority: ...)` to control execution order (higher priority executes first — e.g., `AdminSecurityHeadersMiddleware` runs at `200` and `BearerAuthMiddleware` at `100`, or register opt-in `PhrameCms\Routing\Middleware\SecurityHeadersMiddleware` instances for public site prefixes).
 
 ```php
 use PhrameCms\Routing\HttpKernel;
@@ -415,7 +452,7 @@ final readonly class CorrelationHeaderMiddleware implements MiddlewareInterface
 // $builder->tag(CorrelationHeaderMiddleware::class, HttpKernel::MIDDLEWARE_TAG, priority: 100);
 ```
 
-### 3.7 `phrame.config_schema` (`ConfigSchemaProviderInterface`)
+### 3.8 `phrame.config_schema` (`ConfigSchemaProviderInterface`)
 
 Enforces JSON Schema (draft 2020-12) validation for all config objects whose names start with `prefix()`.
 
@@ -440,7 +477,7 @@ final readonly class AcmeConfigSchemaProvider implements ConfigSchemaProviderInt
 // $builder->autowire(AcmeConfigSchemaProvider::class, [ConfigSchemaProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.8 `phrame.cli_command` (`CommandInterface`)
+### 3.9 `phrame.cli_command` (`CommandInterface`)
 
 Registers a first-class CLI command runnable via `./bin/phrame <name>`.
 
@@ -469,7 +506,7 @@ final readonly class AcmeStatusCommand implements CommandInterface
 // $builder->autowire(AcmeStatusCommand::class, [CliApplication::COMMAND_TAG]);
 ```
 
-### 3.9 `phrame.mcp_resource_provider` (`McpResourceProviderInterface`)
+### 3.10 `phrame.mcp_resource_provider` (`McpResourceProviderInterface`)
 
 Exposes read-only `phrame://...` resources to AI agents via MCP `resources/list` and `resources/read`.
 
@@ -516,7 +553,7 @@ final readonly class AcmeResourceProvider implements McpResourceProviderInterfac
 // $builder->autowire(AcmeResourceProvider::class, [McpResourceProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.10 `phrame.admin_menu` (`AdminMenuProviderInterface`)
+### 3.11 `phrame.admin_menu` (`AdminMenuProviderInterface`)
 
 Adds permission-filtered sidebar navigation entries to `/admin`.
 
@@ -545,7 +582,7 @@ final readonly class AcmeMenuProvider implements AdminMenuProviderInterface
 // $builder->autowire(AcmeMenuProvider::class, [AdminMenuProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.11 `phrame.admin_theme` (`AdminThemeInterface`)
+### 3.12 `phrame.admin_theme` (`AdminThemeInterface`)
 
 Registers a pluggable Admin UI theme selectable at `/admin/appearance` or in `config/sync/admin.settings.json`.
 
@@ -571,7 +608,7 @@ final readonly class AcmeDarkTheme implements AdminThemeInterface
 // $builder->autowire(AcmeDarkTheme::class, [AdminThemeInterface::SERVICE_TAG]);
 ```
 
-### 3.12 `phrame.admin_template_namespace` (`AdminTemplateNamespaceProviderInterface`)
+### 3.13 `phrame.admin_template_namespace` (`AdminTemplateNamespaceProviderInterface`)
 
 Registers a module-scoped Twig namespace (matching `/\A[a-z][a-z0-9_]*\z/`, cannot be `admin_base`) so custom pages and widgets can reference `@my_module/...`.
 
@@ -590,7 +627,7 @@ final readonly class AcmeTemplateNamespaceProvider implements AdminTemplateNames
 // $builder->autowire(AcmeTemplateNamespaceProvider::class, [AdminTemplateNamespaceProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.13 `phrame.admin_field_widget` (`FieldFormWidgetInterface`)
+### 3.14 `phrame.admin_field_widget` (`FieldFormWidgetInterface`)
 
 Customizes `/admin/content/...` HTML form rendering, value formatting, and POST submission coercion for any built-in or custom field type.
 
@@ -681,11 +718,61 @@ final readonly class MoneyFieldWidget implements FieldFormWidgetInterface
 2. **Public Route** (`meta: ['public' => true]`):
    - Permits unauthenticated requests **only when no `Authorization` header is present**. If an `Authorization` header *is* supplied, `BearerAuthMiddleware` still authenticates it and rejects invalid tokens with `401`.
    - Reserve strictly for intentionally public endpoints (e.g., `/api/v1/openapi.json`, `/admin/login`, public site routes, or webhooks performing their own cryptographic verification).
-3. **Admin Session Route** (`meta: ['auth' => 'session']` + `middlewares: [AdminModule::SESSION_AUTH_MIDDLEWARE_SERVICE]`):
-   - Setting `meta: ['auth' => 'session']` causes `BearerAuthMiddleware` to hand off to route-level `PhrameCms\User\Http\SessionAuthMiddleware` (registered under `AdminModule::SESSION_AUTH_MIDDLEWARE_SERVICE`).
-   - **Never** set `meta: ['auth' => 'session']` without also attaching `AdminModule::SESSION_AUTH_MIDDLEWARE_SERVICE` in `middlewares:` — doing so would leave the route unauthenticated.
-   - `SessionAuthMiddleware` validates the `phrame_session` cookie (`SessionCookie::DEFAULT_NAME`), redirects unauthenticated visitors `302 -> /admin/login`, sets `BearerAuthMiddleware::ACTOR_ATTRIBUTE` (`'phrame.actor'`) and `SessionAuthMiddleware::SESSION_ATTRIBUTE` (`'phrame.session'`), and enforces CSRF token verification (`_csrf` parsed body field or `X-CSRF-Token` header; `403` on failure) on every `POST`, `PUT`, `PATCH`, and `DELETE` request.
-   - Inside custom Admin controllers, enforce feature permissions via `OperationBus` or `PolicyEnforcerInterface::assertAllowed()` to match any `requiredPermission` declared on `AdminMenuItem`.
+3. **Session-Authenticated Route (`SessionRoute` & `AdminRoute`)**:
+   - Prefer the safe-by-construction route factories introduced in `v0.2.0` instead of hand-assembling `meta: ['auth' => 'session']` and `middlewares:`:
+     - **`PhrameCms\Routing\SessionRoute`** (`SessionRoute::get()`, `SessionRoute::post()`, `SessionRoute::session()`): Always prepends `$sessionAuthMiddlewareId` first in the route middleware stack (deduplicating if repeated), strips conflicting `public` / `optional_auth` flags, locks `meta['auth'] = 'session'`, and throws `InvalidArgumentException` if the middleware ID is blank. For non-admin session routes, pass `PhrameCms\User\Http\SessionAuthMiddleware::class` (registered as a singleton by `UserModule` when `phramecms/routing` is installed) or a custom `SessionAuthMiddleware` service ID with your own `$loginPath`, `$cookieName`, `$cookiePath`, or `$secureCookie`.
+     - **`PhrameCms\Admin\Routing\AdminRoute`** (`AdminRoute::get()`, `AdminRoute::post()`, `AdminRoute::session()`): Thin Admin-default wrapper over `SessionRoute` that automatically binds `AdminModule::SESSION_AUTH_MIDDLEWARE_SERVICE` (`'phrame.admin.session_auth_middleware'`) and wraps `InvalidArgumentException` into `AdminException`.
+   - **Never** set `meta: ['auth' => 'session']` manually without attaching a `SessionAuthMiddleware` service ID — doing so tells `BearerAuthMiddleware` to skip bearer authentication while leaving the route unauthenticated.
+   - `SessionAuthMiddleware` validates the `phrame_session` cookie (`SessionCookie::DEFAULT_NAME`), redirects unauthenticated visitors `302` to its configured `$loginPath` (`/admin/login` by default), sets `BearerAuthMiddleware::ACTOR_ATTRIBUTE` (`'phrame.actor'`) and `SessionAuthMiddleware::SESSION_ATTRIBUTE` (`'phrame.session'`), and enforces CSRF token verification (`_csrf` parsed body field or `X-CSRF-Token` header; `403` on failure) on every `POST`, `PUT`, `PATCH`, and `DELETE` request.
+   - Inside custom controllers, enforce feature permissions via `OperationBus` or `PolicyEnforcerInterface::assertAllowed()` to match any `requiredPermission` declared on `AdminMenuItem`.
+
+### Opt-In Security Headers (`SecurityHeadersMiddleware`)
+
+`PhrameCms\Routing\Middleware\SecurityHeadersMiddleware` is an opt-in PSR-15 middleware that attaches configurable `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` (preserving an existing `no-referrer` header on sensitive responses), and `Cache-Control` headers to requests matching a configured `$pathPrefix`. `RoutingModule` does not register it globally by default so API and custom frontends stay in control; `PhrameCms\Admin\Http\AdminSecurityHeadersMiddleware` (registered at priority `200`) is a thin wrapper delegating to `SecurityHeadersMiddleware` for `/admin` and `/admin/assets/`.
+
+Public themes and custom modules can register their own instance tagged with `HttpKernel::MIDDLEWARE_TAG` (pass `htmlCacheControl: null` when public HTML pages should remain cacheable):
+
+```php
+use PhrameCms\Routing\HttpKernel;
+use PhrameCms\Routing\Middleware\SecurityHeadersMiddleware;
+
+// Inside ModuleInterface::register():
+$builder->singleton(
+    'acme.public_security_headers',
+    static fn(): SecurityHeadersMiddleware => new SecurityHeadersMiddleware(
+        pathPrefix: '/catalog',
+        assetsPrefix: '/catalog/assets/',
+        htmlCacheControl: null,
+        assetCacheControl: 'public, max-age=86400',
+    ),
+);
+$builder->tag('acme.public_security_headers', HttpKernel::MIDDLEWARE_TAG, priority: 190);
+```
+
+### Shared Web, User & Entity Utilities (`v0.2.0`)
+
+As of `v0.2.0`, reusable HTTP, user, and entity presentation utilities live in `phramecms/routing`, `phramecms/user`, and `phramecms/entity` so public themes and custom modules can consume them **without depending on `phramecms/admin`**:
+
+- **`PhrameCms\Routing\Http\RequestHelper`** — Stateless PSR-7 request utilities:
+  - `extractFormData(ServerRequestInterface $request): array` — returns `$request->getParsedBody()` or falls back to `parse_str()` for `application/x-www-form-urlencoded` bodies.
+  - `stringParam(array $params, string $key): string` — extracts and trims a string value (or returns `''`).
+  - `isTruthyFlag(mixed $value): bool` — normalizes checkbox/flag values (`true`, `1`, `'1'`, `'true'`, `'on'`, `'yes'`).
+  - `extractValidationMessages(ValidationException $exception): array` — flattens validation errors into `list<string>` (`"path: message"` or `"message"`).
+  - `routeParam(ServerRequestInterface $request, string $name): string` — reads a matched parameter from `HttpKernel::ROUTE_PARAMS_ATTRIBUTE`.
+- **`PhrameCms\Routing\Http\SafeUrlValidator`** — Open-redirect and unsafe-scheme defense:
+  - `isSafeRelativePath(string $url): bool` — accepts same-origin `/` paths only (rejects `//`, `/\`, and ASCII control characters); use for user-supplied redirect targets such as `return_to`.
+  - `isSafeUrl(string $url): bool` — accepts safe relative `/` paths or `http://` / `https://` URLs with a non-empty host and no whitespace/control characters (rejects `javascript:`, `data:`, `vbscript:`).
+  - `sanitizeUrl(?string $url): ?string` — rejects any ASCII control characters before trimming surrounding spaces, returning the sanitized URL or `null`; use when sanitizing rendered link `href`s (such as `EntityUrlResolver` output).
+- **`PhrameCms\User\Http\HttpRequestContext`** — Immutable request-scoped auth context:
+  - `HttpRequestContext::fromRequest(ServerRequestInterface $request, string $defaultCorrelationId = self::DEFAULT_CORRELATION_ID): self` — extracts `BearerAuthMiddleware::ACTOR_ATTRIBUTE` (throws `UserException` if missing), optional `SessionAuthMiddleware::SESSION_ATTRIBUTE`, and `HttpRequestContext::CORRELATION_ID_ATTRIBUTE` (`'phrame.correlation_id'`).
+  - `toExecutionContext(bool $dryRun = false, ?string $idempotencyKey = null): ExecutionContext` — constructs an `OperationBus` `ExecutionContext` directly from the request.
+  - `csrfToken(): string` — returns the active session's CSRF token (or `''` when no session is attached).
+- **`PhrameCms\User\Security\ActorLabelResolver`** — Registered as a singleton by `UserModule` (wired to `UserRepositoryInterface` and `AgentTokenRepositoryInterface`):
+  - `resolve(string $actorId, ?string $actorType = null): string`, `resolveNullable(?string $actorId, ?string $actorType = null): ?string`, and `resolveActor(ActorInterface $actor): string` resolve `usr_*`, `tok_*`, and `system` IDs into human-readable display labels with a per-request in-memory cache.
+  - `preload(array $labels): void`, `preloadUsers(iterable $users): void`, `preloadAgentTokens(iterable $tokens): void`, and `clear(): void` warm or reset the cache to avoid N+1 lookups on listing pages.
+- **`PhrameCms\Entity\Url\EntityUrlResolver` & `PhrameCms\Entity\Workflow\WorkflowState`**:
+  - `EntityModule` registers `EntityUrlResolver` as a singleton wired to all `phrame.entity_url_provider` (`EntityUrlProviderInterface`) services; call `resolve()` or `resolveForRecord(EntityRecord $record)` and sanitize rendered HTML `href`s with `SafeUrlValidator::sanitizeUrl()`.
+  - `WorkflowState::label()` (`'Draft'`, `'In Review'`, `'Published'`, `'Archived'`) and `WorkflowState::transitionVerb()` (`'Move to Draft'`, `'Submit for Review'`, `'Publish'`, `'Archive'`) provide canonical display copy without depending on `phramecms/admin`.
 
 ---
 
