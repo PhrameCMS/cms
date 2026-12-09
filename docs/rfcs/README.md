@@ -77,3 +77,4 @@ Every RFC must start with a metadata block directly under its `#` title:
 | :---: | :--- | :---: | :--- | :--- |
 | **001** | [Standalone Media & Asset Management Module](001-media-assets.md) | `Proposed` | `phramecms/media` | [`PhrameCMS/cms#13`](https://github.com/PhrameCMS/cms/issues/13) |
 | **002** | [Declarative Starter Schema Recipes](002-starter-recipes.md) | `Proposed` | `phramecms/recipes` | [`PhrameCMS/cms#14`](https://github.com/PhrameCMS/cms/issues/14) |
+| **003** | [Shared Theming & View Layer](003-shared-theming-and-view-layer.md) | `Proposed` | `phramecms/theme`, `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton` | [`PhrameCMS/cms#12`](https://github.com/PhrameCMS/cms/issues/12) |
