@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Target Package**: `phramecms/media` (`PhrameCms\Media\`)
-- **Tracking Issue**: `PhrameCMS/cms#13`
+- **Tracking Issue**: [`PhrameCMS/cms#17`](https://github.com/PhrameCMS/cms/issues/17)
 - **Related Split Issues**: `PhrameCMS/entity#36` (`UrlFieldType`, `EmailFieldType`, `ColorFieldType`), `PhrameCMS/admin#33` (HTML5 `url`/`email`/`color` Admin form controls)
 - **Upstream Prerequisites**: `PhrameCMS/database#16` (`ConnectionInterface::afterCommit()`), `PhrameCMS/user#27` (`AuthenticatedActor::anonymous()`, `optional_auth`), `PhrameCMS/entity#37` & `PhrameCMS/api#14` (`read_published` permission semantics), plus follow-up `PhrameCMS/api` (`apiVisible: false` enforcement) and `PhrameCMS/admin` (context-aware `SchemaFormMapper` widget resolution) prerequisites tracked in [Section 6](#6-implementation-wave-plan)
 
@@ -714,16 +714,16 @@ Because `PhrameCMS/media` does not exist yet and no follow-up media issues exist
 
 | Order | Wave | Target Repo | Proposed Issue Title | Depends On |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | Wave 0 | `PhrameCMS/media` | `chore(media): bootstrap repository, composer.json, AGENTS.md, and GitHub Actions CI` | `cms#13` (this RFC) |
+| 1 | Wave 0 | `PhrameCMS/media` | `chore(media): bootstrap repository, composer.json, AGENTS.md, and GitHub Actions CI` | `cms#17` (this RFC) |
 | 2 | Wave 1 | `PhrameCMS/media` | `feat(media): define MediaStorageInterface, StoredObject, StoredStream, MediaUploadValidatorInterface, and MediaVariantGeneratorInterface contracts` (`kind/contract`) | `Order 1 (media#1)` |
 | 3 | Wave 1 | `PhrameCMS/media` | `feat(media): implement LocalFilesystemStorage, finfo MediaUploadValidator, and media.settings ConfigSchemaProvider` | `Order 2 (media#2)` |
 | 4 | Wave 1 | `PhrameCMS/media` | `feat(media): implement MediaStorageFactory and S3MediaStorage adapter contract` | `Order 2 (media#2)` |
 | 5 | Wave 2 | `PhrameCMS/media` | `feat(media): implement MediaModule, media entity type, image/document starter bundles, and metadata guard` | `Order 3 (media#3)`, `Order 4 (media#4)` |
 | 6 | Wave 2 | `PhrameCMS/media` | `feat(media): implement upload rollback, afterCommit post-delete blob cleanup, and media.gc operation` | `Order 5 (media#5)`, `database#16` |
-| 7 | Wave 3 | `PhrameCMS/api` | `feat(api): enforce FieldInstanceDefinition::$apiVisible in ResourceSerializer and OpenApiGenerator` | `cms#13` |
+| 7 | Wave 3 | `PhrameCMS/api` | `feat(api): enforce FieldInstanceDefinition::$apiVisible in ResourceSerializer and OpenApiGenerator` | `cms#17` |
 | 8 | Wave 3 | `PhrameCMS/media` | `feat(media): add REST multipart upload, streaming download routes, RBAC/read_published delivery, and OpenApiAlterEvent integration` | `Order 5 (media#5)`, `Order 6 (media#6)`, `Order 7 (api apiVisible)`, `entity#37`, `api#14` |
 | 9 | Wave 3 | `PhrameCMS/media` | `feat(media): add media.* Operations, CLI media:upload/media:gc commands, and MCP media tools/resources` | `Order 5 (media#5)`, `Order 6 (media#6)`, `Order 8 (media#7)` |
-| 10 | Wave 3 | `PhrameCMS/admin` | `feat(admin): add context-aware SchemaFormMapper widget resolution for targeted entity_reference fields` | `cms#13` |
+| 10 | Wave 3 | `PhrameCMS/admin` | `feat(admin): add context-aware SchemaFormMapper widget resolution for targeted entity_reference fields` | `cms#17` |
 | 11 | Wave 3 | `PhrameCMS/media` | `feat(media): add /admin/media library UI, CSP-compliant assets, and MediaPickerFieldWidget` | `Order 8 (media#7)`, `Order 9 (media#8)`, `Order 10 (admin widget)` (coordinated with `admin#33` UI conventions) |
 | 12 | Wave 3 | `PhrameCMS/php-sdk` | `feat(sdk): add MediaClientInterface and multipart/stream support to HttpTransportInterface` | `Order 8 (media#7)` |
 | 13 | Wave 4 | `PhrameCMS/skeleton` | `feat(skeleton): add var/media storage directory, .gitignore rules, and nginx/dev configuration` | `Order 8 (media#7)` |

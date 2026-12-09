@@ -75,7 +75,7 @@ Every RFC must start with a metadata block directly under its `#` title:
 
 | RFC | Title | Status | Target Package(s) | Tracking Issue |
 | :---: | :--- | :---: | :--- | :--- |
-| **001** | [Standalone Media & Asset Management Module](001-media-assets.md) | `Proposed` | `phramecms/media` | [`PhrameCMS/cms#13`](https://github.com/PhrameCMS/cms/issues/13) |
-| **002** | [Declarative Starter Schema Recipes](002-starter-recipes.md) | `Proposed` | `phramecms/recipes` | [`PhrameCMS/cms#14`](https://github.com/PhrameCMS/cms/issues/14) |
-| **003** | [Shared Theming & View Layer](003-shared-theming-and-view-layer.md) | `Proposed` | `phramecms/theme`, `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton` | [`PhrameCMS/cms#12`](https://github.com/PhrameCMS/cms/issues/12) |
-| **004** | [Interactive Form Engine](004-interactive-form-engine.md) | `Proposed` | `phramecms/form`, `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton` | [`PhrameCMS/cms#15`](https://github.com/PhrameCMS/cms/issues/15) |
+| **001** | [Standalone Media & Asset Management Module](001-media-assets.md) | `Proposed` | `phramecms/media` | [`PhrameCMS/cms#17`](https://github.com/PhrameCMS/cms/issues/17) |
+| **002** | [Declarative Starter Schema Recipes](002-starter-recipes.md) | `Proposed` | `phramecms/recipes` | [`PhrameCMS/cms#18`](https://github.com/PhrameCMS/cms/issues/18) |
+| **003** | [Shared Theming & View Layer](003-shared-theming-and-view-layer.md) | `Accepted` | `phramecms/theme`, `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton` | [`PhrameCMS/cms#12`](https://github.com/PhrameCMS/cms/issues/12) |
+| **004** | [Interactive Form Engine](004-interactive-form-engine.md) | `Accepted` | `phramecms/form`, `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton` | [`PhrameCMS/cms#15`](https://github.com/PhrameCMS/cms/issues/15) |

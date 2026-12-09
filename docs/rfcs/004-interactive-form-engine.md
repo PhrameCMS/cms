@@ -1,6 +1,6 @@
 # PhrameCMS — RFC 004: Interactive Form Engine (`phramecms/form`)
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Target Package(s)**: `phramecms/form` (`PhrameCms\Form\`), `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton`
 - **Tracking Issue**: [`PhrameCMS/cms#15`](https://github.com/PhrameCMS/cms/issues/15)
 - **Prerequisites**:
