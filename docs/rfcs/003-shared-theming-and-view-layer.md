@@ -146,22 +146,26 @@ final readonly class ThemeModule implements ModuleInterface
 ```
 
 **Container wiring & scope isolation:**
-- `ThemeModule` registers:
-  - `SiteThemeRegistry` (aliased under `self::SITE_THEME_REGISTRY_SERVICE`) collecting `phrame.site_theme` services (no forced default theme — `all()` may legitimately be empty on headless deployments).
+- `ThemeModule` registers its site-scoped registries and renderer strictly under **named service IDs** (never registering bare `ThemeRegistry::class` or `AssetRegistry::class` so `ThemeModule` and `AdminModule` can never collide in `ContainerBuilder`):
+  - `self::SITE_THEME_REGISTRY_SERVICE` (`ThemeRegistry<SiteThemeInterface>`) collecting `phrame.site_theme` services (no forced default theme — `isEmpty()` is `true` on headless deployments).
   - `SiteSettingsSchemaProvider` tagged `ConfigSchemaProviderInterface::SERVICE_TAG` **only when `interface_exists(ConfigSchemaProviderInterface::class)`** (same optional-integration pattern as `UserModule` + `HttpKernel`).
-  - `SiteSettingsResolver` reading `site.settings` from optional `ConfigStorageInterface`.
-  - `SiteAssetRegistry` (aliased under `self::SITE_ASSET_REGISTRY_SERVICE`) collecting `phrame.site_asset_provider` services.
+  - `SiteSettingsResolver` reading `site.settings` from optional `ConfigStorageInterface` and resolving against `self::SITE_THEME_REGISTRY_SERVICE`.
+  - `self::SITE_ASSET_REGISTRY_SERVICE` (`AssetRegistry`) collecting `phrame.site_asset_provider` services.
   - `TwigTemplateRenderer` under `self::SITE_RENDERER_SERVICE` configured for the **`site` scope** (`templates/site/` overrides, active `SiteThemeInterface::templatePaths()`, `phrame.site_template_namespace` providers, and `phrame.template_filter_provider` filters matching `'site'`).
   - Aliases `TemplateRendererInterface::class` and `ThemeAwareTemplateRendererInterface::class` to `self::SITE_RENDERER_SERVICE` so public theme controllers can autowire `TemplateRendererInterface` directly without collision.
-  - `StaticAssetResponder` + `ThemeRouteProvider` (tagged `RouteProviderInterface::SERVICE_TAG`) registering `/theme/assets/{file}` and `/theme/assets/ext/{namespace}/{file}` **only when at least one `SiteThemeInterface` or `SiteAssetProviderInterface` is registered**.
-  - `HtmlResponder` (aliased to `HtmlResponderInterface::class`) wired with the site renderer, `SiteSettingsResolver`, and `SiteAssetRegistry`.
-- `AdminModule` registers its **own** isolated `TwigTemplateRenderer` under `AdminModule::RENDERER_SERVICE` (`'phrame.admin.template_renderer'`) configured for the **`admin` scope** (`templates/admin/` overrides, `@admin_base`, `phrame.admin_template_namespace`, and filters matching `'admin'`), injected explicitly into `AdminResponder`. **Admin and Site renderers never share a container alias or mutable `Environment` cache.**
+  - Stateless `StaticAssetResponder::class` (holding only `ResponseFactoryInterface` and `StreamFactoryInterface`, safely shared by both surfaces) + `ThemeRouteProvider` (tagged `RouteProviderInterface::SERVICE_TAG`) passing `$this->siteAssetsOverrideDir` per call and registering `/theme/assets/{file}` and `/theme/assets/ext/{namespace}/{file}` **only when at least one `SiteThemeInterface` or `SiteAssetProviderInterface` is registered**.
+  - `HtmlResponder` (aliased to `HtmlResponderInterface::class`) wired with `self::SITE_RENDERER_SERVICE`, `SiteSettingsResolver`, and `self::SITE_ASSET_REGISTRY_SERVICE`.
+- `AdminModule` registers its **own** isolated instances under distinct named service IDs:
+  - `AdminModule::THEME_REGISTRY_SERVICE` (`'phrame.admin.theme_registry'`, `ThemeRegistry<AdminThemeInterface>` with `DefaultAdminTheme` as fallback)
+  - `AdminModule::ASSET_REGISTRY_SERVICE` (`'phrame.admin.asset_registry'`, `AssetRegistry` collecting `phrame.admin_asset_provider`)
+  - `AdminModule::RENDERER_SERVICE` (`'phrame.admin.template_renderer'`, `TwigTemplateRenderer` configured for the **`admin` scope**: `templates/admin/` overrides, `@admin_base`, `phrame.admin_template_namespace`, and filters matching `'admin'`)
+  - **Admin and Site registries and renderers never share a container service ID or mutable `Environment` cache.**
 
 ### 2.3 Official Service Tags Introduced by `phramecms/theme`
 
 | Tag String | Constant FQCN | Interface FQCN | Priority Behavior |
 | :--- | :--- | :--- | :--- |
-| `phrame.site_theme` | `PhrameCms\Theme\Contract\SiteThemeInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteThemeInterface` | Registered by unique `id()` into `SiteThemeRegistry`; first registered becomes fallback when `site.settings` has no explicit `theme`. |
+| `phrame.site_theme` | `PhrameCms\Theme\Contract\SiteThemeInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteThemeInterface` | Registered by unique `id()` into `ThemeModule::SITE_THEME_REGISTRY_SERVICE`; first registered becomes fallback when `site.settings` has no explicit `theme`. |
 | `phrame.site_template_namespace` | `PhrameCms\Theme\Contract\SiteTemplateNamespaceProviderInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteTemplateNamespaceProviderInterface` | Higher priority providers register public Twig namespaces first; project overrides in `<siteOverride>/modules/<ns>/` take precedence. |
 | `phrame.site_asset_provider` | `PhrameCms\Theme\Contract\SiteAssetProviderInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteAssetProviderInterface` | Validated unique namespaces served at `/theme/assets/ext/{namespace}/{file}` and enqueued via `HtmlResponder`. |
 | `phrame.template_filter_provider` | `PhrameCms\Theme\Contract\TemplateFilterProviderInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\TemplateFilterProviderInterface` | Registers Twig-free `TemplateFilterDefinition` callables filtered by scope (`'site'`, `'admin'`, or all scopes). |
@@ -293,6 +297,7 @@ interface TemplateFilterProviderInterface
 
 - **Configurable `$scope`** (e.g. `'site'` or `'admin'`), used to filter `TemplateFilterProviderInterface` definitions.
 - **Configurable optional `$baseTemplatesDir` and `$baseNamespace`** (e.g. `@admin_base` for Admin; optional `@site_base` or `null` when a site has no built-in fallback templates).
+- **Empty main-namespace path support**: When `$baseTemplatesDir === null` and no project override or active theme paths are configured, `TwigTemplateRenderer` initializes Twig's `FilesystemLoader` with `[]` (rather than throwing) so module-only namespaced templates (`@my_module/...` via `SiteTemplateNamespaceProviderInterface`) still render cleanly.
 - **Dynamic active-theme path resolver** (`?Closure $activeThemePathsResolver` returning `list<string>`), eliminating any coupling from `TwigTemplateRenderer` to `AdminSettingsResolver` or `SiteSettingsResolver`.
 - **Layered template precedence**:
   1. Project overrides (`$projectOverridePaths`, e.g., `templates/site/` or `templates/admin/`)
@@ -364,15 +369,16 @@ interface SiteThemeInterface extends ThemeInterface
 }
 ```
 
-**Generic `ThemeRegistry` (`PhrameCms\Theme\ThemeRegistry`):**
-- Validates every `ThemeInterface::id()` against `self::ID_PATTERN` (`'/^[a-z][a-z0-9_]*$/D'`) and rejects duplicate IDs with `ThemeException`.
-- Accepts an optional `?ThemeInterface $fallbackTheme = null`:
-  - `all(): array` (`list<ThemeInterface>`)
+**Generic `ThemeRegistry` (`PhrameCms\Theme\ThemeRegistry`, `@template T of ThemeInterface`):**
+- Validates every `ThemeInterface::id()` against `self::ID_PATTERN` (`'/^[a-z][a-z0-9_]*$/D'`), rejects duplicate IDs with `ThemeException`, and validates every theme's `stylesheets()` and `scripts()` URLs as same-origin relative `/` paths (matching `AssetRegistry` parity).
+- Accepts an optional `?ThemeInterface $fallbackTheme = null` (`@param ?T $fallbackTheme`). When `$fallbackTheme !== null` and its `id()` is not already in `$themes`, it is automatically prepended into the indexed registry so `all()`, `has()`, and `get()` always include it:
+  - `all(): array` (`list<T>`)
   - `isEmpty(): bool`
   - `has(string $id): bool`
-  - `get(string $id): ThemeInterface` (throws `ThemeException` if unknown)
-  - `resolve(?string $id): ?ThemeInterface` (returns matching theme, else `$fallbackTheme`, else first registered theme, else `null` when empty)
-- `AdminThemeRegistry` simply configures `DefaultAdminTheme` as `$fallbackTheme` (guaranteeing non-null resolution), whereas `SiteThemeRegistry` allows `isEmpty() === true` on headless installs!
+  - `get(string $id): ThemeInterface` (`@return T`, throws `ThemeException` if unknown)
+  - `resolve(?string $id): ?ThemeInterface` (`@return ?T` — returns matching theme, else `$fallbackTheme`, else first registered theme, else `null` when empty)
+  - `resolveOrDefault(?string $id, ThemeInterface $default): ThemeInterface` (`@param T $default`, `@return T` — guaranteed non-null lookup for surfaces with a built-in fallback such as `AdminSettingsResolver` passing `DefaultAdminTheme`)
+- `ThemeModule::SITE_THEME_REGISTRY_SERVICE` registers `new ThemeRegistry($siteThemes, fallbackTheme: null)` (allowing `isEmpty() === true` on headless installs), while `AdminModule::THEME_REGISTRY_SERVICE` registers `new ThemeRegistry($adminThemes, fallbackTheme: $defaultAdminTheme)`.
 
 ### 3.4 Hardened Static Asset Registry & `StaticAssetResponder`
 
@@ -408,11 +414,11 @@ interface SiteAssetProviderInterface extends AssetProviderInterface
 ```
 
 - **`PhrameCms\Theme\Asset\AssetRegistry`**: Generalized directly from `AdminAssetRegistry` (strict namespace regex, reserved namespace blocklist `['admin', 'admin_base', 'core', 'default', 'ext', 'site', 'site_base', 'theme']`, asset key regex rejecting `..`, same-origin `/` URL validation, and path-prefix matching).
-- **`PhrameCms\Theme\Http\StaticAssetResponder`**: Generalized directly from `AssetController`:
-  - `serveThemeAsset(ServerRequestInterface $request, ?ThemeInterface $activeTheme, array $fallbackAssets = []): ResponseInterface`
+- **`PhrameCms\Theme\Http\StaticAssetResponder`**: Completely stateless PSR-7 responder (depends only on `ResponseFactoryInterface` and `StreamFactoryInterface`, safely shared across `ThemeRouteProvider` and `Admin`'s `AssetController`):
+  - `serveThemeAsset(ServerRequestInterface $request, ?ThemeInterface $activeTheme, array $fallbackAssets = [], ?string $overrideDirectory = null): ResponseInterface`
   - `serveExtensionAsset(ServerRequestInterface $request, AssetRegistry $assetRegistry): ResponseInterface`
-  - Enforces `ASSET_KEY_PATTERN`, `ALLOWED_OVERRIDE_EXTENSIONS` MIME allowlist (`css`, `js`, `svg`, `png`, `jpg`, `jpeg`, `webp`, `ico`, `woff2`, `woff`), `realpath()` directory confinement for overrides, and symlink-escape rejection (`!str_starts_with($resolvedPath, $declaredDir . DIRECTORY_SEPARATOR)`) for extension assets.
-  - Emits `Cache-Control: public, max-age=3600` on 200 responses and `Cache-Control: no-store` on 404 responses.
+  - Enforces `ASSET_KEY_PATTERN`, `ALLOWED_OVERRIDE_EXTENSIONS` MIME allowlist (`css`, `js`, `svg`, `png`, `jpg`, `jpeg`, `webp`, `ico`, `woff2`, `woff`), `realpath()` directory confinement for project override directories (`assets/site/` vs `assets/admin/`), and `realpath()` parent-directory symlink-escape rejection (`!str_starts_with($resolvedPath, $declaredDir . DIRECTORY_SEPARATOR)`) for **both** `ThemeInterface::assets()` and extension assets.
+  - Emits `X-Content-Type-Options: nosniff` on every asset response (providing defense-in-depth on `/theme/assets/*` even without a site-level `SecurityHeadersMiddleware`), `Cache-Control: public, max-age=3600` on 200 responses, and `Cache-Control: no-store` on 404 responses.
 - **`PhrameCms\Theme\Routing\ThemeRouteProvider`**:
   - Registers `theme.assets` (`GET <siteAssetsUrlPrefix>/{file}`) and `theme.assets.ext` (`GET <siteAssetsUrlPrefix>/ext/{namespace}/{file}`), both with `meta: ['public' => true]`, **only when `!$siteThemeRegistry->isEmpty() || $siteAssetRegistry->namespaces() !== []`**.
   - On headless installs (zero site themes and zero site asset providers), **zero routes are registered**.
@@ -421,9 +427,9 @@ interface SiteAssetProviderInterface extends AssetProviderInterface
 
 **`PhrameCms\Theme\Contract\HtmlResponderInterface` & `PhrameCms\Theme\Http\HtmlResponder`:**
 - `html(string $template, array $context = [], int $status = 200, ?string $currentPath = null): ResponseInterface`
-  - Resolves active `SiteSettings` and active `SiteThemeInterface` (if any), merges path-scoped `SiteAssetRegistry` stylesheets/scripts, injects `theme` presentation context (`id`, `label`, `site_name`, `stylesheets`, `scripts`, `variables`), renders via `ThemeAwareTemplateRendererInterface` / `TemplateRendererInterface`, and returns a PSR-7 `text/html; charset=utf-8` response.
+  - Resolves active `SiteSettings` and active `SiteThemeInterface` (if any), merges path-scoped `ThemeModule::SITE_ASSET_REGISTRY_SERVICE` (`AssetRegistry`) stylesheets/scripts, injects `theme` presentation context (`id`, `label`, `site_name`, `stylesheets`, `scripts`, `variables`), renders via `ThemeAwareTemplateRendererInterface` / `TemplateRendererInterface`, and returns a PSR-7 `text/html; charset=utf-8` response.
 - `notFound(string $template, array $context = [], ?string $currentPath = null): ResponseInterface` — convenience wrapper returning HTTP `404`.
-- `redirect(string $location, int $status = 302): ResponseInterface` — validates `$location` via `PhrameCms\Routing\Http\SafeUrlValidator::isSafeUrl()` (throwing `ThemeException` on unsafe schemes or protocol-relative open redirects!).
+- `redirect(string $location, int $status = 302, bool $allowExternal = false): ResponseInterface` — validates `$location` with `PhrameCms\Routing\Http\SafeUrlValidator::isSafeRelativePath()` by default (blocking external Open Redirects as well as unsafe schemes and protocol-relative `//`), and only permits `http(s)://` URLs via `SafeUrlValidator::isSafeUrl()` when `$allowExternal === true` (throwing `ThemeException` on invalid locations).
 
 **`site.settings` Config Schema (`PhrameCms\Theme\Config\SiteSettingsSchemaProvider`):**
 ```json
@@ -448,7 +454,7 @@ interface SiteAssetProviderInterface extends AssetProviderInterface
 }
 ```
 - `SiteSettings` (`readonly` DTO: `?string $theme = null`, `string $siteName = ThemeModule::DEFAULT_SITE_NAME`).
-- `SiteSettingsResolver`: Reads `site.settings` from optional `ConfigStorageInterface` (gracefully falling back to constructor defaults if `phramecms/config` is not installed or `site.settings` is not yet stored) and resolves the active `?SiteThemeInterface` via `SiteThemeRegistry`.
+- `SiteSettingsResolver`: Reads `site.settings` from optional `ConfigStorageInterface` (gracefully falling back to constructor defaults if `phramecms/config` is not installed or `site.settings` is not yet stored) and resolves the active `?SiteThemeInterface` via `ThemeModule::SITE_THEME_REGISTRY_SERVICE`.
 
 ---
 
@@ -456,13 +462,13 @@ interface SiteAssetProviderInterface extends AssetProviderInterface
 
 | Threat | Attack Vector | Mitigation & Architectural Invariant | Owner |
 | :--- | :--- | :--- | :--- |
-| **Directory Traversal / Symlink Escape** | `GET /theme/assets/../../.env` or symlinked extension asset pointing outside package dir | `ASSET_KEY_PATTERN` rejects `/` and `..`; `realpath()` prefix confinement enforced on both project override directories and declared extension asset parent directories | `StaticAssetResponder`, `AssetRegistry` |
+| **Directory Traversal / Symlink Escape** | `GET /theme/assets/../../.env` or symlinked theme/extension asset pointing outside package dir | `ASSET_KEY_PATTERN` rejects `/` and `..`; `realpath()` prefix confinement enforced on project override directories (`assets/site/`, `assets/admin/`), `ThemeInterface::assets()`, and extension asset parent directories; `X-Content-Type-Options: nosniff` emitted on every asset response | `StaticAssetResponder`, `AssetRegistry` |
 | **XSS via Template Rendering** | Untrusted entity or user field rendered into public HTML | `TwigTemplateRenderer` enforces `autoescape: 'html'` and `strict_variables: true`; `Twig\*` types never leak into public contracts; `TemplateFilterDefinition::$isSafeHtml` defaults to `false` | `TwigTemplateRenderer`, `TemplateFilterDefinition` |
-| **Cross-Surface Template Leakage** | Public site theme accidentally overriding Admin templates (`layout.html.twig`) or exposing `admin_*` filters | Strictly separate renderer instances (`ThemeModule::SITE_RENDERER_SERVICE` vs `AdminModule::RENDERER_SERVICE`), separate override roots (`templates/site/` vs `templates/admin/`), and scoped `TemplateFilterDefinition::$scopes` | `ThemeModule`, `AdminModule` |
-| **External Script / CSS Injection (CSP Bypass)** | Malicious or misconfigured asset provider injecting `https://evil.example/x.js` or `//evil.example/x.js` | `AssetRegistry` validates all `stylesheets()` and `scripts()` URLs strictly as same-origin relative `/` paths (rejecting `//`, `/\`, and control characters) | `AssetRegistry` |
-| **Open Redirect in Theme Controllers** | Unvalidated redirect target passed to `HtmlResponder::redirect()` | `HtmlResponder::redirect()` enforces `SafeUrlValidator::isSafeUrl()` and rejects unsafe schemes (`javascript:`, `data:`) and protocol-relative `//` redirects | `HtmlResponder` |
+| **Cross-Surface Template & Override Leakage** | Public site theme accidentally overriding Admin templates (`layout.html.twig`), assets, or exposing `admin_*` filters | Strictly separate named DI services (`ThemeModule::SITE_*_SERVICE` vs `AdminModule::*_SERVICE`), separate override roots (`templates/site/` vs `templates/admin/`, per-call `$overrideDirectory` on `StaticAssetResponder`), and scoped `TemplateFilterDefinition::$scopes` | `ThemeModule`, `AdminModule`, `StaticAssetResponder` |
+| **External Script / CSS Injection (CSP Bypass)** | Malicious or misconfigured theme or asset provider injecting `https://evil.example/x.js` or `//evil.example/x.js` | Both `ThemeRegistry` and `AssetRegistry` validate all `stylesheets()` and `scripts()` URLs strictly as same-origin relative `/` paths (rejecting `//`, `/\`, and control characters) | `ThemeRegistry`, `AssetRegistry` |
+| **Open Redirect in Theme Controllers** | Unvalidated redirect target (including `https://evil.example/phish`) passed to `HtmlResponder::redirect()` | `HtmlResponder::redirect()` enforces `SafeUrlValidator::isSafeRelativePath()` by default (blocking external hosts, `javascript:`, `data:`, and `//`), requiring explicit `$allowExternal: true` opt-in for `http(s)://` URLs | `HtmlResponder` |
 | **Unauthorized Theme Switching** | Non-admin user changing active public theme or site name | `/admin/appearance` mutates `site.settings` strictly through `OperationBus` (`config.set`), enforcing RBAC (`config.write`), `SessionAuthMiddleware` CSRF verification, `dry_run` preview, and immutable audit logging | `AppearanceAdminController`, `OperationBus` |
-| **Headless Attack Surface Creep** | Headless API/MCP deployments exposing unnecessary `/theme/assets/*` endpoints | `ThemeRouteProvider` registers zero routes when no `SiteThemeInterface` or `SiteAssetProviderInterface` is present; `/admin/appearance` hides the Public Site Theme section when `SiteThemeRegistry::isEmpty()` | `ThemeRouteProvider`, `AppearanceAdminController` |
+| **Headless Attack Surface Creep** | Headless API/MCP deployments exposing unnecessary `/theme/assets/*` endpoints | `ThemeRouteProvider` registers zero routes when no `SiteThemeInterface` or `SiteAssetProviderInterface` is present; `/admin/appearance` hides the Public Site Theme section when the site `ThemeRegistry` is empty | `ThemeRouteProvider`, `AppearanceAdminController` |
 | **Public Form CSRF** | Cross-site `POST` to public theme contact/comment/member forms | Public themes attach `PhrameCms\Routing\Middleware\CsrfMiddleware` (shipped in `routing v0.2.1`) on unauthenticated `POST` routes and `SessionRoute` + `SessionAuthMiddleware` on authenticated member routes | `phramecms/routing`, `phramecms/user` |
 
 ---
@@ -471,7 +477,7 @@ interface SiteAssetProviderInterface extends AssetProviderInterface
 
 ### 5.1 Clean-Cut Migration in `phramecms/admin` (Target `v0.3.0`)
 
-`phramecms/admin` adds `"phramecms/theme": "^0.3"` to `require` and **removes `"twig/twig"`** from its own `require` — making `phramecms/admin` 100% Twig-free!
+`phramecms/admin` adds `"phramecms/theme": "^0.3"` to `require`, adds `ThemeModule::NAME` (`'phrame.theme'`) to `AdminModule::dependencies()`, and **removes `"twig/twig"`** from its own `require` — making `phramecms/admin` 100% Twig-free!
 
 | Removed from `phramecms/admin` | Replaced by (`phramecms/theme`) |
 | :--- | :--- |
@@ -487,12 +493,12 @@ interface SiteAssetProviderInterface extends AssetProviderInterface
 - `AdminTemplateNamespaceProviderInterface extends TemplateNamespaceProviderInterface` (`SERVICE_TAG = 'phrame.admin_template_namespace'`)
 - `AdminAssetProviderInterface extends AssetProviderInterface` (`SERVICE_TAG = 'phrame.admin_asset_provider'`)
 - `AdminPresenterFilterProvider implements TemplateFilterProviderInterface` (tagged `TemplateFilterProviderInterface::SERVICE_TAG`, `scopes: ['admin']`) registering `admin_state`, `admin_transition_verb`, `admin_enum_label`, `admin_time_text`, `admin_time`
-- `AssetController` refactored into a thin wrapper delegating file serving to `StaticAssetResponder`
-- `AdminResponder` wired with `AdminModule::RENDERER_SERVICE`
+- `AssetController` refactored into a thin wrapper delegating file serving to the stateless `StaticAssetResponder` with `overrideDirectory: $this->overrideDirectory` (`assets/admin/`)
+- `AdminResponder` wired with `AdminModule::RENDERER_SERVICE`, `AdminModule::ASSET_REGISTRY_SERVICE`, and `AdminSettingsResolver` (which uses `ThemeRegistry::resolveOrDefault($settings->theme, $defaultAdminTheme)` against `AdminModule::THEME_REGISTRY_SERVICE` for guaranteed non-null `AdminThemeInterface` resolution)
 
 ### 5.2 `/admin/appearance` Public Site Theme Switcher
 
-`AppearanceAdminController` accepts optional `?ThemeRegistry $siteThemeRegistry = null` and `?SiteSettingsResolver $siteSettingsResolver = null`:
+`AppearanceAdminController` accepts optional `?ThemeRegistry $siteThemeRegistry = null` (resolved from `ThemeModule::SITE_THEME_REGISTRY_SERVICE`, `@var ?ThemeRegistry<SiteThemeInterface>`) and `?SiteSettingsResolver $siteSettingsResolver = null`:
 
 - **When `$siteThemeRegistry === null || $siteThemeRegistry->isEmpty()`** (headless installs like `website/`): `/admin/appearance` renders **only** the Admin Appearance card (`admin.settings`) — zero visual change for headless sites.
 - **When one or more `SiteThemeInterface` services are installed**: `/admin/appearance` renders a second **"Public Site Theme"** card (`POST /admin/appearance/site`) allowing administrators with `config.write` permission to:
@@ -551,7 +557,7 @@ final readonly class CanineCompassTheme implements SiteThemeInterface
    - Implement `ThemeModule`, rendering contracts + `TemplateFilterDefinition` / `TemplateFilterProviderInterface`, `TwigTemplateRenderer` (with scope & filter support), `ThemeInterface` / `SiteThemeInterface` / `ThemeRegistry`, `AssetProviderInterface` / `SiteAssetProviderInterface` / `AssetRegistry` / `StaticAssetResponder` / `ThemeRouteProvider`, `SiteSettings` / `SiteSettingsSchemaProvider` / `SiteSettingsResolver`, `HtmlResponderInterface` / `HtmlResponder`, and contract boundary tests proving zero `Twig\*` leakage outside `Bridge\`.
 2. **Wave 2 — `PhrameCMS/admin` (`kind/feature`, `wave/3-interfaces`, blocked by #1)**:
    - Clean-cut migration onto `phramecms/theme` (remove `twig/twig` direct dep and all 6 moved classes; wire `AdminModule::RENDERER_SERVICE`, `AdminPresenterFilterProvider`, and `StaticAssetResponder`).
-   - Add conditional **Public Site Theme** (`site.settings`) management section on `/admin/appearance` (`POST /admin/appearance/site`) hidden when `SiteThemeRegistry::isEmpty()`.
+   - Add conditional **Public Site Theme** (`site.settings`) management section on `/admin/appearance` (`POST /admin/appearance/site`) hidden when the site `ThemeRegistry` (`ThemeModule::SITE_THEME_REGISTRY_SERVICE`) is empty.
 3. **Wave 3 — `PhrameCMS/cms` & `PhrameCMS/skeleton` (`kind/infra`, `wave/4-integration`, blocked by #1, #2)**:
    - Bundle `phramecms/theme` in `cms/composer.json` and add cross-module E2E tests in `cms/tests/e2e` covering: (a) a public `SiteThemeInterface` rendering HTML & `/theme/assets/*` with zero `AdminModule` loaded, (b) isolated `admin` vs `site` template overrides, and (c) `/admin/appearance` switching `site.settings` via `OperationBus` (and hiding the section on headless installs).
    - Wire `ThemeModule` into `skeleton`'s `AppBootstrap` (`templates/site/`, `assets/site/`, `PHRAME_SITE_TEMPLATES_DIR`, `PHRAME_SITE_ASSETS_DIR`).
