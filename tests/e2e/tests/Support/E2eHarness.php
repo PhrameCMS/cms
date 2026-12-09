@@ -27,6 +27,7 @@ use PhrameCms\Entity\EntityModule;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\HttpKernel;
+use PhrameCms\Routing\Middleware\CsrfMiddleware;
 use PhrameCms\Routing\RoutingModule;
 use PhrameCms\User\Contract\AuditRepositoryInterface;
 use PhrameCms\User\Http\SessionCookie;
@@ -128,10 +129,12 @@ final readonly class E2eHarness
     }
 
     /**
-     * Sends an HTTP request to `/admin*` using optional session cookie and URL-encoded form data.
+     * Sends an HTTP request to `/admin*` using optional session cookie, extra cookies,
+     * and URL-encoded form data.
      *
      * @param array<string, mixed>|null $formData
      * @param array<string, string> $headers
+     * @param array<string, string> $cookies
      */
     public function adminRequest(
         string $method,
@@ -139,6 +142,7 @@ final readonly class E2eHarness
         ?string $sessionCookie = null,
         ?array $formData = null,
         array $headers = [],
+        array $cookies = [],
     ): ResponseInterface {
         $request = $this->psr17->createServerRequest($method, $uri);
 
@@ -148,8 +152,12 @@ final readonly class E2eHarness
             $request = $request->withQueryParams($queryParams);
         }
 
+        $cookieParams = $cookies;
         if ($sessionCookie !== null) {
-            $request = $request->withCookieParams([SessionCookie::DEFAULT_NAME => $sessionCookie]);
+            $cookieParams[SessionCookie::DEFAULT_NAME] = $sessionCookie;
+        }
+        if ($cookieParams !== []) {
+            $request = $request->withCookieParams($cookieParams);
         }
 
         foreach ($headers as $name => $value) {
@@ -166,6 +174,40 @@ final readonly class E2eHarness
         }
 
         return $this->httpKernel->handle($request);
+    }
+
+    /**
+     * Performs a full GET /admin/login -> POST /admin/login flow carrying the issued
+     * CsrfMiddleware double-submit cookie and hidden `_csrf` form token.
+     */
+    public function adminLogin(string $username, string $password): ResponseInterface
+    {
+        $formResp = $this->adminRequest('GET', '/admin/login');
+        if ($formResp->getStatusCode() !== 200) {
+            throw new RuntimeException(sprintf(
+                'Expected HTTP 200 from GET /admin/login, got %d.',
+                $formResp->getStatusCode(),
+            ));
+        }
+
+        $csrfCookie = self::extractCookieValue($formResp, CsrfMiddleware::DEFAULT_COOKIE_NAME);
+        $csrfToken = self::extractHiddenCsrfToken((string) $formResp->getBody());
+        if ($csrfCookie === '' || $csrfToken === '') {
+            throw new RuntimeException('Failed to extract login CSRF cookie or hidden token from GET /admin/login.');
+        }
+
+        return $this->adminRequest(
+            method: 'POST',
+            uri: '/admin/login',
+            formData: [
+                'username' => $username,
+                'password' => $password,
+                CsrfMiddleware::CSRF_FIELD => $csrfToken,
+            ],
+            cookies: [
+                CsrfMiddleware::DEFAULT_COOKIE_NAME => $csrfCookie,
+            ],
+        );
     }
 
     public static function extractCookieValue(
