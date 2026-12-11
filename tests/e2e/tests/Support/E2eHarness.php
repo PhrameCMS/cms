@@ -194,6 +194,31 @@ final readonly class E2eHarness
     }
 
     /**
+     * Sends an HTTP form request (public or authenticated) using optional cookies
+     * and URL-encoded form data.
+     *
+     * @param array<string, mixed>|null $formData
+     * @param array<string, string> $headers
+     * @param array<string, string> $cookies
+     */
+    public function formRequest(
+        string $method,
+        string $uri,
+        ?array $formData = null,
+        array $headers = [],
+        array $cookies = [],
+    ): ResponseInterface {
+        return $this->adminRequest(
+            method: $method,
+            uri: $uri,
+            sessionCookie: null,
+            formData: $formData,
+            headers: $headers,
+            cookies: $cookies,
+        );
+    }
+
+    /**
      * Performs a full GET /admin/login -> POST /admin/login flow carrying the issued
      * CsrfMiddleware double-submit cookie and hidden `_csrf` form token.
      */

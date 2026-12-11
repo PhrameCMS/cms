@@ -73,7 +73,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
     {
         $this->prepareExternalDatabase($dsn, $expectedDriver);
 
-        // Boot full PhrameCMS Kernel with all 10 official modules including ProposalModule.
+        // Boot full PhrameCMS Kernel with all 12 official modules including ProposalModule.
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;
         self::assertTrue($harness->kernel->isBooted());

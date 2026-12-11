@@ -70,7 +70,7 @@ final class EcosystemE2eTest extends TestCase
         }
 
         // =========================================================================
-        // Scenario 1: Boot all 11 packages (Core + 10 modules) & verify CLI discovery
+        // Scenario 1: Boot all 13 packages (Core + 12 modules) & verify CLI discovery
         // =========================================================================
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;

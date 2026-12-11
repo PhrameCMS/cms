@@ -125,9 +125,9 @@ final class ThemeAndFormE2eTest extends TestCase
         // Scenario B: Public SiteThemeInterface + CSRF-protected standalone form
         // (@form/form.html.twig + FormProcessor + CsrfMiddleware) with ZERO AdminModule.
         // =====================================================================
-        // Release first harness before resetting external DB schema for Scenario B
+        // Release first harness and container-holding locals before resetting external DB schema for Scenario B
         $this->activeHarness = null;
-        unset($headlessHarness);
+        unset($route, $routes, $headlessHarness);
         E2eDatabaseConfig::resetDatabase($dsn);
         $themeDir = $this->createTempDir();
         $templatesDir = $themeDir . '/templates';
@@ -227,7 +227,7 @@ final class ThemeAndFormE2eTest extends TestCase
         self::assertStringContainsString('data-repeater', (string) $formJsResp->getBody());
 
         // 3. GET /signup renders @form/form.html.twig with CsrfMiddleware token and form.js script
-        $signupGet = $publicHarness->adminRequest('GET', '/signup');
+        $signupGet = $publicHarness->formRequest('GET', '/signup');
         self::assertSame(200, $signupGet->getStatusCode());
         $signupHtml = (string) $signupGet->getBody();
         $csrfCookie = E2eHarness::extractCookieValue($signupGet, CsrfMiddleware::DEFAULT_COOKIE_NAME);
@@ -238,14 +238,14 @@ final class ThemeAndFormE2eTest extends TestCase
         self::assertStringContainsString('type="password"', $signupHtml);
 
         // 4. POST /signup without CSRF token fails with 403
-        $missingCsrf = $publicHarness->adminRequest('POST', '/signup', formData: [
+        $missingCsrf = $publicHarness->formRequest('POST', '/signup', formData: [
             'email' => 'ada@example.test',
             'secret_pass' => 'SuperSecret123!',
         ]);
         self::assertSame(403, $missingCsrf->getStatusCode());
 
         // 5. POST /signup with valid CSRF + invalid email returns 422, preserves email, and WIPES password field
-        $invalidSubmit = $publicHarness->adminRequest(
+        $invalidSubmit = $publicHarness->formRequest(
             method: 'POST',
             uri: '/signup',
             formData: [
@@ -262,7 +262,7 @@ final class ThemeAndFormE2eTest extends TestCase
         self::assertMatchesRegularExpression('/type="password"[^>]*name="secret_pass"[^>]*value=""/', $invalidHtml);
 
         // 6. POST /signup with valid CSRF + valid fields succeeds
-        $validSubmit = $publicHarness->adminRequest(
+        $validSubmit = $publicHarness->formRequest(
             method: 'POST',
             uri: '/signup',
             formData: [
@@ -422,6 +422,8 @@ final class ThemeAndFormE2eTest extends TestCase
         self::assertInstanceOf(FormViewBuilder::class, $siteViewBuilder);
         self::assertInstanceOf(SchemaFormMapper::class, $adminMapper);
         self::assertInstanceOf(FormViewBuilder::class, $adminViewBuilder);
+        self::assertNotSame($siteMapper, $adminMapper);
+        self::assertNotSame($siteViewBuilder, $adminViewBuilder);
 
         $markdownDescriptor = new FormFieldDescriptor(
             name: 'body',
