@@ -24,11 +24,13 @@ use PhrameCms\Core\Operation\OperationRegistry;
 use PhrameCms\Database\Contract\ConnectionInterface;
 use PhrameCms\Database\DatabaseModule;
 use PhrameCms\Entity\EntityModule;
+use PhrameCms\Form\FormModule;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\HttpKernel;
 use PhrameCms\Routing\Middleware\CsrfMiddleware;
 use PhrameCms\Routing\RoutingModule;
+use PhrameCms\Theme\ThemeModule;
 use PhrameCms\User\Contract\AuditRepositoryInterface;
 use PhrameCms\User\Http\SessionCookie;
 use PhrameCms\User\UserModule;
@@ -51,11 +53,17 @@ final readonly class E2eHarness
     /**
      * @param list<ModuleInterface> $extraModules
      */
-    public function __construct(string $connectionDsn, array $extraModules = [])
-    {
+    public function __construct(
+        string $connectionDsn,
+        array $extraModules = [],
+        ?ThemeModule $themeModule = null,
+        ?FormModule $formModule = null,
+        ?AdminModule $adminModule = null,
+        bool $includeAdmin = true,
+    ) {
         $syncStorage = new InMemoryConfigStorage();
 
-        $this->kernel = new Kernel([
+        $modules = [
             new DatabaseModule($connectionDsn),
             new ConfigModule(
                 storage: static fn(ContainerInterface $c): ConfigStorageInterface => new DatabaseConfigStorage(
@@ -69,11 +77,20 @@ final readonly class E2eHarness
             new RoutingModule(),
             new UserModule(),
             new EntityModule(),
+            $themeModule ?? new ThemeModule(),
+            $formModule ?? new FormModule(),
             new ApiModule(),
             new McpModule(auditDefaultLimit: 100),
             new CliModule(),
             new ProposalModule(),
-            new AdminModule(),
+        ];
+
+        if ($includeAdmin) {
+            $modules[] = $adminModule ?? new AdminModule();
+        }
+
+        $this->kernel = new Kernel([
+            ...$modules,
             ...$extraModules,
         ]);
         $this->kernel->boot();
@@ -174,6 +191,31 @@ final readonly class E2eHarness
         }
 
         return $this->httpKernel->handle($request);
+    }
+
+    /**
+     * Sends an HTTP form request (public or authenticated) using optional cookies
+     * and URL-encoded form data.
+     *
+     * @param array<string, mixed>|null $formData
+     * @param array<string, string> $headers
+     * @param array<string, string> $cookies
+     */
+    public function formRequest(
+        string $method,
+        string $uri,
+        ?array $formData = null,
+        array $headers = [],
+        array $cookies = [],
+    ): ResponseInterface {
+        return $this->adminRequest(
+            method: $method,
+            uri: $uri,
+            sessionCookie: null,
+            formData: $formData,
+            headers: $headers,
+            cookies: $cookies,
+        );
     }
 
     /**

@@ -5,21 +5,23 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
-        "phramecms/admin": "^0.2",
+        "phramecms/admin": "^0.3 || dev-main",
         "phramecms/api": "^0.2",
         "phramecms/cli": "^0.2",
         "phramecms/config": "^0.2",
         "phramecms/core": "^0.2",
         "phramecms/database": "^0.2",
         "phramecms/entity": "^0.2",
+        "phramecms/form": "^0.3 || dev-main",
         "phramecms/mcp": "^0.2",
         "phramecms/proposal": "^0.2",
-        "phramecms/routing": "^0.2",
+        "phramecms/routing": "^0.2.1",
+        "phramecms/theme": "^0.3 || dev-main",
         "phramecms/user": "^0.2"
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.2.x-dev"
+            "dev-main": "0.3.x-dev"
         }
     },
     "config": {

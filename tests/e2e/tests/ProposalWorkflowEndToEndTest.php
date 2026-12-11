@@ -17,9 +17,11 @@ use PhrameCms\Database\Driver\InMemoryConnection;
 use PhrameCms\E2e\Tests\Support\E2eDatabaseConfig;
 use PhrameCms\E2e\Tests\Support\E2eHarness;
 use PhrameCms\Entity\EntityModule;
+use PhrameCms\Form\FormModule;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\RoutingModule;
+use PhrameCms\Theme\ThemeModule;
 use PhrameCms\User\Security\AuthenticatedActor;
 use PhrameCms\User\UserModule;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,7 +73,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
     {
         $this->prepareExternalDatabase($dsn, $expectedDriver);
 
-        // Boot full PhrameCMS Kernel with all 10 official modules including ProposalModule.
+        // Boot full PhrameCMS Kernel with all 12 official modules including ProposalModule.
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;
         self::assertTrue($harness->kernel->isBooted());
@@ -87,12 +89,14 @@ final class ProposalWorkflowEndToEndTest extends TestCase
             static fn(object $module): string => $module::class,
             $harness->kernel->modules(),
         );
-        self::assertCount(10, $bootedModuleClasses);
+        self::assertCount(12, $bootedModuleClasses);
         self::assertContains(DatabaseModule::class, $bootedModuleClasses);
         self::assertContains(ConfigModule::class, $bootedModuleClasses);
         self::assertContains(RoutingModule::class, $bootedModuleClasses);
         self::assertContains(UserModule::class, $bootedModuleClasses);
         self::assertContains(EntityModule::class, $bootedModuleClasses);
+        self::assertContains(ThemeModule::class, $bootedModuleClasses);
+        self::assertContains(FormModule::class, $bootedModuleClasses);
         self::assertContains(ApiModule::class, $bootedModuleClasses);
         self::assertContains(McpModule::class, $bootedModuleClasses);
         self::assertContains(CliModule::class, $bootedModuleClasses);

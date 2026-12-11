@@ -19,9 +19,11 @@ use PhrameCms\Database\Schema\SchemaInstallRunner;
 use PhrameCms\E2e\Tests\Support\E2eDatabaseConfig;
 use PhrameCms\E2e\Tests\Support\E2eHarness;
 use PhrameCms\Entity\EntityModule;
+use PhrameCms\Form\FormModule;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\RoutingModule;
+use PhrameCms\Theme\ThemeModule;
 use PhrameCms\User\Security\AuthenticatedActor;
 use PhrameCms\User\UserModule;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -68,7 +70,7 @@ final class EcosystemE2eTest extends TestCase
         }
 
         // =========================================================================
-        // Scenario 1: Boot all 11 packages (Core + 10 modules) & verify CLI discovery
+        // Scenario 1: Boot all 13 packages (Core + 12 modules) & verify CLI discovery
         // =========================================================================
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;
@@ -98,12 +100,14 @@ final class EcosystemE2eTest extends TestCase
             static fn(object $module): string => $module::class,
             $harness->kernel->modules(),
         );
-        self::assertCount(10, $bootedModuleClasses);
+        self::assertCount(12, $bootedModuleClasses);
         self::assertContains(DatabaseModule::class, $bootedModuleClasses);
         self::assertContains(ConfigModule::class, $bootedModuleClasses);
         self::assertContains(RoutingModule::class, $bootedModuleClasses);
         self::assertContains(UserModule::class, $bootedModuleClasses);
         self::assertContains(EntityModule::class, $bootedModuleClasses);
+        self::assertContains(ThemeModule::class, $bootedModuleClasses);
+        self::assertContains(FormModule::class, $bootedModuleClasses);
         self::assertContains(ApiModule::class, $bootedModuleClasses);
         self::assertContains(McpModule::class, $bootedModuleClasses);
         self::assertContains(CliModule::class, $bootedModuleClasses);
@@ -113,7 +117,7 @@ final class EcosystemE2eTest extends TestCase
         $modulesCli = $harness->cliRun(['phrame', 'modules:list', '--json']);
         self::assertSame(ExitCode::Ok, $modulesCli['exitCode']);
         $moduleEntries = E2eHarness::requireMapList($modulesCli['json'], 'modules:list json');
-        self::assertCount(10, $moduleEntries);
+        self::assertCount(12, $moduleEntries);
 
         $opListCli = $harness->cliRun(['phrame', 'op:list', '--json']);
         self::assertSame(ExitCode::Ok, $opListCli['exitCode']);
@@ -517,7 +521,7 @@ final class EcosystemE2eTest extends TestCase
         // =========================================================================
         $initialSitePayload = json_encode([
             'name' => 'site.settings',
-            'data' => ['site_name' => 'PhrameCMS', 'maintenance' => false],
+            'data' => ['site_name' => 'PhrameCMS', 'theme' => null],
             'reason' => 'Seed baseline site settings',
         ], JSON_THROW_ON_ERROR);
 
@@ -549,7 +553,7 @@ final class EcosystemE2eTest extends TestCase
         $exportData = E2eHarness::requireStringMap($exportCli['json']['data'] ?? null, 'config.export data');
         self::assertGreaterThanOrEqual(11, $exportData['count']);
         self::assertSame(
-            ['maintenance' => false, 'site_name' => 'PhrameCMS'],
+            ['site_name' => 'PhrameCMS', 'theme' => null],
             $harness->syncStorage->read('site.settings'),
         );
 
@@ -569,7 +573,7 @@ final class EcosystemE2eTest extends TestCase
         // Mutate site.settings.
         $mutatedSitePayload = json_encode([
             'name' => 'site.settings',
-            'data' => ['site_name' => 'PhrameCMS Maintenance', 'maintenance' => true],
+            'data' => ['site_name' => 'PhrameCMS Maintenance', 'theme' => 'starter'],
             'reason' => 'Simulate config drift',
         ], JSON_THROW_ON_ERROR);
 
@@ -652,7 +656,7 @@ final class EcosystemE2eTest extends TestCase
         $restoredConfigDoc = E2eHarness::decodeJson($restoredConfigResp);
         $restoredResource = E2eHarness::requireStringMap($restoredConfigDoc['data'] ?? null, 'restored config');
         self::assertSame(
-            ['maintenance' => false, 'site_name' => 'PhrameCMS'],
+            ['site_name' => 'PhrameCMS', 'theme' => null],
             E2eHarness::requireStringMap($restoredResource['attributes'] ?? null),
         );
 
