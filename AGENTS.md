@@ -16,5 +16,5 @@
 ## Workflow & Verification
 1. Pick issues with `status/ready` + zero open GitHub issue blockers.
 2. Flip to `status/in-progress`, branch `feat/issue-<id>-<slug>`, update `composer.json` / `docs/`.
-3. Run `composer validate --strict` (and `composer check` once configured) before pushing.
+3. Run `composer check` and `composer --working-dir=tests/e2e check` before pushing.
 4. Open PR with `Closes #<id>`, flip issue to `status/in-review`. Human merge by default unless `agent/auto-merge` is set and CI is green.

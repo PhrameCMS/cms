@@ -1,6 +1,6 @@
 # PhrameCMS — Custom Module Extension Specification
 
-This document is the authoritative specification for authoring, packaging, securing, and testing custom modules in **PhrameCMS**. Every interface, constant, method signature, and invariant below reflects the merged contracts across `phramecms/core`, all 10 official modules (`database`, `config`, `routing`, `user`, `entity`, `proposal`, `api`, `mcp`, `cli`, `admin`), and `phramecms/skeleton`.
+This document is the authoritative specification for authoring, packaging, securing, and testing custom modules in **PhrameCMS**. Every interface, constant, method signature, and invariant below reflects the merged contracts across `phramecms/core`, all 12 official modules (`database`, `config`, `routing`, `user`, `entity`, `theme`, `form`, `proposal`, `api`, `mcp`, `cli`, `admin`), and `phramecms/skeleton`.
 
 ---
 
@@ -12,7 +12,7 @@ PhrameCMS separates **declarative content modeling** from **custom PHP behavior*
 - Defining or evolving content structures via operations (`./bin/phrame op:run`, MCP `tools/call`, or `/admin/schema`):
   - `entity_type.create` — create or update an entity type (e.g., `content`, `catalog`)
   - `bundle.create` — create or update a bundle with default workflow state and `label_template`
-  - `field_storage.create` — define reusable field storage using built-in types (`string`, `text`, `integer`, `float`, `boolean`, `datetime`, `json`, `slug`, `entity_reference`)
+  - `field_storage.create` — define reusable field storage using built-in types (`string`, `text`, `integer`, `float`, `boolean`, `datetime`, `json`, `slug`, `url`, `email`, `color`, `entity_reference`)
   - `field_instance.attach` — attach fields with labels, descriptions, `required`, `default_value`, `constraints`, and `api_visible`
 - Managing editorial workflows (`draft` -> `in_review` -> `published` -> `archived`), RBAC roles/users, scoped AI agent tokens, Admin appearance (`admin.settings`), or Git-tracked configuration sync (`config/sync/`).
 - Every config-driven entity immediately gains JSON:API endpoints (`/api/v1/content/{entity_type}/{bundle}`), OpenAPI 3.1 schema definitions, MCP tools/resources, CLI access, and `/admin/content` CRUD forms with zero PHP code.
@@ -21,8 +21,8 @@ PhrameCMS separates **declarative content modeling** from **custom PHP behavior*
 - Exposing custom domain **Operations** through `OperationBus` (automatically surfaced across CLI, MCP, and Change Proposals).
 - Subscribing to **domain events** (`EntityPreSaveEvent`, `EntityPostSaveEvent`, `ConfigChangedEvent`, etc.) or mutating schemas/specs via **Alter events** (`BundleSchemaAlterEvent`, `OpenApiAlterEvent`).
 - Managing custom relational **database tables** (`SchemaInstallerInterface`).
-- Introducing new structured **Field Types** (`FieldTypeInterface`) and/or custom **Admin UI widgets** (`FieldFormWidgetInterface`).
-- Adding custom **HTTP endpoints**, **PSR-15 middleware**, **Admin pages / navigation / themes / Twig namespaces**, **CLI commands**, **config schemas**, or **read-only MCP resources**.
+- Introducing new structured **Field Types** (`FieldTypeInterface`) and/or custom **form widgets** (`FieldFormWidgetInterface`).
+- Adding custom **HTTP endpoints**, **PSR-15 middleware**, **public site or Admin UI themes / Twig namespaces / static assets / template filters**, **Admin pages / navigation / dashboard widgets**, **CLI commands**, **config schemas**, or **read-only MCP resources**.
 
 ---
 
@@ -78,6 +78,8 @@ Official module names for `dependencies()`:
 | `PhrameCms\Routing\RoutingModule` | `RoutingModule::NAME` (`'phrame.routing'`) |
 | `PhrameCms\User\UserModule` | `UserModule::NAME` (`'phrame.user'`) |
 | `PhrameCms\Entity\EntityModule` | `EntityModule::NAME` (`'phrame.entity'`) |
+| `PhrameCms\Theme\ThemeModule` | `ThemeModule::NAME` (`'phrame.theme'`) |
+| `PhrameCms\Form\FormModule` | `FormModule::NAME` (`'phrame.form'`) |
 | `PhrameCms\Proposal\ProposalModule` | `ProposalModule::NAME` (`'phrame.proposal'`) |
 | `PhrameCms\Api\ApiModule` | `ApiModule::NAME` (`'phrame.api'`) |
 | `PhrameCms\Mcp\McpModule` | `McpModule::NAME` (`'phrame.mcp'`) |
@@ -156,9 +158,9 @@ final readonly class CatalogModule implements ModuleInterface
 
 ---
 
-## 3. Authoritative Service Tag Reference (All 14 Tags)
+## 3. Authoritative Service Tag Reference (All 20 Tags)
 
-All 14 official service tags are discovered automatically by their owning module during container construction or boot.
+All 20 official service tags are discovered automatically by their owning module during container construction or boot.
 
 | # | Tag String | Constant | Interface FQCN | Package |
 | :-: | :--- | :--- | :--- | :--- |
@@ -172,10 +174,16 @@ All 14 official service tags are discovered automatically by their owning module
 | 8 | `phrame.config_schema` | `PhrameCms\Config\Contract\ConfigSchemaProviderInterface::SERVICE_TAG` | `PhrameCms\Config\Contract\ConfigSchemaProviderInterface` | `phramecms/config` |
 | 9 | `phrame.cli_command` | `PhrameCms\Cli\CliApplication::COMMAND_TAG` | `PhrameCms\Cli\Contract\CommandInterface` | `phramecms/cli` |
 | 10 | `phrame.mcp_resource_provider` | `PhrameCms\Mcp\Contract\McpResourceProviderInterface::SERVICE_TAG` | `PhrameCms\Mcp\Contract\McpResourceProviderInterface` | `phramecms/mcp` |
-| 11 | `phrame.admin_menu` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface` | `phramecms/admin` |
-| 12 | `phrame.admin_theme` | `PhrameCms\Admin\Contract\AdminThemeInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminThemeInterface` | `phramecms/admin` |
-| 13 | `phrame.admin_template_namespace` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface` | `phramecms/admin` |
-| 14 | `phrame.admin_field_widget` | `PhrameCms\Admin\Contract\FieldFormWidgetInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\FieldFormWidgetInterface` | `phramecms/admin` |
+| 11 | `phrame.site_theme` | `PhrameCms\Theme\Contract\SiteThemeInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteThemeInterface` | `phramecms/theme` |
+| 12 | `phrame.site_asset_provider` | `PhrameCms\Theme\Contract\SiteAssetProviderInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteAssetProviderInterface` | `phramecms/theme` |
+| 13 | `phrame.site_template_namespace` | `PhrameCms\Theme\Contract\SiteTemplateNamespaceProviderInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\SiteTemplateNamespaceProviderInterface` | `phramecms/theme` |
+| 14 | `phrame.template_filter_provider` | `PhrameCms\Theme\Contract\TemplateFilterProviderInterface::SERVICE_TAG` | `PhrameCms\Theme\Contract\TemplateFilterProviderInterface` | `phramecms/theme` |
+| 15 | `phrame.field_widget` | `PhrameCms\Form\Contract\FieldFormWidgetInterface::SERVICE_TAG` | `PhrameCms\Form\Contract\FieldFormWidgetInterface` | `phramecms/form` |
+| 16 | `phrame.admin_menu` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminMenuProviderInterface` | `phramecms/admin` |
+| 17 | `phrame.admin_theme` | `PhrameCms\Admin\Contract\AdminThemeInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminThemeInterface` | `phramecms/admin` |
+| 18 | `phrame.admin_template_namespace` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface` | `phramecms/admin` |
+| 19 | `phrame.admin_asset_provider` | `PhrameCms\Admin\Contract\AdminAssetProviderInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminAssetProviderInterface` | `phramecms/admin` |
+| 20 | `phrame.admin_dashboard_widget` | `PhrameCms\Admin\Contract\AdminDashboardWidgetInterface::SERVICE_TAG` | `PhrameCms\Admin\Contract\AdminDashboardWidgetInterface` | `phramecms/admin` |
 
 ### 3.1 `phrame.operation` (`OperationInterface`)
 
@@ -553,7 +561,161 @@ final readonly class AcmeResourceProvider implements McpResourceProviderInterfac
 // $builder->autowire(AcmeResourceProvider::class, [McpResourceProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.11 `phrame.admin_menu` (`AdminMenuProviderInterface`)
+### 3.11 `phrame.site_theme` (`SiteThemeInterface`)
+
+Registers a pluggable public site theme (extending `PhrameCms\Theme\Contract\ThemeInterface`), selectable via `site.settings` (`SiteSettingsResolver`) and `/admin/appearance`. When at least one `SiteThemeInterface` or `SiteAssetProviderInterface` is registered, `ThemeRouteProvider` serves allowlisted theme assets under `/theme/assets/{file}` (configurable via `ThemeModule::$siteAssetsUrlPrefix`).
+
+```php
+use PhrameCms\Theme\Contract\SiteThemeInterface;
+
+final readonly class AcmeSiteTheme implements SiteThemeInterface
+{
+    public function id(): string { return 'acme_site'; }
+    public function label(): string { return 'Acme Site'; }
+    public function templatePaths(): array { return [__DIR__ . '/templates']; }
+    public function assets(): array
+    {
+        return [
+            'site.css' => ['path' => __DIR__ . '/assets/site.css', 'contentType' => 'text/css; charset=utf-8'],
+        ];
+    }
+    public function stylesheets(): array { return ['/theme/assets/site.css']; }
+    public function scripts(): array { return []; }
+    public function variables(): array { return ['accent' => '#0ea5e9']; }
+}
+// Registration:
+// $builder->autowire(AcmeSiteTheme::class, [SiteThemeInterface::SERVICE_TAG]);
+```
+
+### 3.12 `phrame.site_asset_provider` (`SiteAssetProviderInterface`)
+
+Registers module-owned static CSS/JS assets (extending `PhrameCms\Theme\Contract\AssetProviderInterface`) served safely under `/theme/assets/ext/{namespace}/{file}` and automatically enqueued by `HtmlResponder` on routes matching `pathPrefixes()` (empty list applies to all paths).
+
+```php
+use PhrameCms\Theme\Contract\SiteAssetProviderInterface;
+
+final readonly class AcmeSiteAssetProvider implements SiteAssetProviderInterface
+{
+    public function namespace(): string { return 'acme'; }
+    public function assets(): array
+    {
+        return [
+            'catalog.js' => ['path' => __DIR__ . '/assets/catalog.js', 'contentType' => 'application/javascript; charset=utf-8'],
+        ];
+    }
+    public function stylesheets(): array { return []; }
+    public function scripts(): array { return ['/theme/assets/ext/acme/catalog.js']; }
+    public function pathPrefixes(): array { return ['/catalog']; }
+}
+// Registration:
+// $builder->autowire(AcmeSiteAssetProvider::class, [SiteAssetProviderInterface::SERVICE_TAG]);
+```
+
+### 3.13 `phrame.site_template_namespace` (`SiteTemplateNamespaceProviderInterface`)
+
+Registers a module-scoped Twig namespace (extending `PhrameCms\Theme\Contract\TemplateNamespaceProviderInterface`; matching `/\A[a-z][a-z0-9_]*\z/`) exposed to the public site renderer (`ThemeModule::SITE_RENDERER_SERVICE`, aliased as `TemplateRendererInterface`).
+
+```php
+use PhrameCms\Theme\Contract\SiteTemplateNamespaceProviderInterface;
+
+final readonly class AcmeSiteTemplateNamespaceProvider implements SiteTemplateNamespaceProviderInterface
+{
+    /** @return array<string, string> */
+    public function namespaces(): array
+    {
+        return ['acme' => __DIR__ . '/templates/site'];
+    }
+}
+// Registration:
+// $builder->autowire(AcmeSiteTemplateNamespaceProvider::class, [SiteTemplateNamespaceProviderInterface::SERVICE_TAG]);
+```
+
+### 3.14 `phrame.template_filter_provider` (`TemplateFilterProviderInterface`)
+
+Registers named template filters (`PhrameCms\Theme\Contract\TemplateFilterDefinition`) without exposing Twig types. Pass `scopes: []` to apply across both `site` and `admin` renderers, or restrict to `['site']` / `['admin']`.
+
+```php
+use PhrameCms\Theme\Contract\TemplateFilterDefinition;
+use PhrameCms\Theme\Contract\TemplateFilterProviderInterface;
+
+final readonly class AcmeTemplateFilterProvider implements TemplateFilterProviderInterface
+{
+    /** @return list<TemplateFilterDefinition> */
+    public function filters(): array
+    {
+        return [
+            new TemplateFilterDefinition(
+                name: 'acme_currency',
+                callable: static fn(int $cents): string => sprintf('$%.2f', $cents / 100),
+                isSafeHtml: false,
+                scopes: [],
+            ),
+        ];
+    }
+}
+// Registration:
+// $builder->autowire(AcmeTemplateFilterProvider::class, [TemplateFilterProviderInterface::SERVICE_TAG]);
+```
+
+### 3.15 `phrame.field_widget` (`FieldFormWidgetInterface`)
+
+Customizes HTML form rendering, value formatting, and POST submission coercion for any built-in or custom field type across both public site forms (`@form/fields.html.twig`, scope `FormModule::SITE_SCOPE`) and Admin UI content forms (scope `FormModule::ADMIN_SCOPE`).
+
+Optional companion interfaces in `PhrameCms\Form\Contract`:
+- **`ContextAwareFieldFormWidgetInterface`**: adds `supportsContext(FieldWidgetContext $context): bool` so a widget can match on `$context->scope` (`'site'` vs `'admin'`), `$context->textFormat`, `$context->multiple`, or `$context->targetEntityType` (return `false` from `supports()` when matching exclusively via context).
+- **`RepeaterItemFieldFormWidgetInterface`**: adds `itemTemplate(): ?string` to render each item of a multi-value field inside PhrameCMS's built-in `[data-repeater]` wrapper.
+
+```php
+use PhrameCms\Core\Schema\ValidationError;
+use PhrameCms\Entity\Schema\FieldInstanceDefinition;
+use PhrameCms\Entity\Schema\FieldStorageDefinition;
+use PhrameCms\Form\Contract\FieldFormWidgetInterface;
+use PhrameCms\Form\FieldCoercionResult;
+use PhrameCms\Form\FormFieldDescriptor;
+
+final readonly class MoneyFieldWidget implements FieldFormWidgetInterface
+{
+    public function supports(string $fieldType): bool { return $fieldType === 'money'; }
+
+    public function inputType(
+        ?FieldStorageDefinition $storage = null,
+        ?FieldInstanceDefinition $instance = null,
+    ): string {
+        return 'text';
+    }
+
+    public function template(): ?string { return '@acme/widgets/money.html.twig'; }
+
+    public function coerce(mixed $rawValue, FormFieldDescriptor $descriptor, string $path): FieldCoercionResult
+    {
+        if (!is_string($rawValue) || trim($rawValue) === '') {
+            return FieldCoercionResult::empty();
+        }
+        if (preg_match('/\A(\d+)(?:\.(\d{2}))?\s+([A-Z]{3})\z/', trim($rawValue), $m) !== 1) {
+            return FieldCoercionResult::errors([new ValidationError($path, 'Expected "19.99 USD".', 'format')]);
+        }
+
+        // Presentation-only widgets may return FieldCoercionResult::delegate()
+        // to fall back to SchemaFormMapper's built-in field coercion.
+        return FieldCoercionResult::value([
+            'amount_cents' => ((int) $m[1] * 100) + ($m[2] !== '' ? (int) $m[2] : 0),
+            'currency' => $m[3],
+        ]);
+    }
+
+    public function formatForForm(mixed $value, FormFieldDescriptor $descriptor): ?string
+    {
+        // Return null to fall back to FormViewBuilder's built-in formatting.
+        return is_array($value) && is_int($value['amount_cents'] ?? null) && is_string($value['currency'] ?? null)
+            ? sprintf('%d.%02d %s', intdiv($value['amount_cents'], 100), $value['amount_cents'] % 100, $value['currency'])
+            : '';
+    }
+}
+// Registration:
+// $builder->autowire(MoneyFieldWidget::class, [FieldFormWidgetInterface::SERVICE_TAG]);
+```
+
+### 3.16 `phrame.admin_menu` (`AdminMenuProviderInterface`)
 
 Adds permission-filtered sidebar navigation entries to `/admin`.
 
@@ -582,9 +744,9 @@ final readonly class AcmeMenuProvider implements AdminMenuProviderInterface
 // $builder->autowire(AcmeMenuProvider::class, [AdminMenuProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.12 `phrame.admin_theme` (`AdminThemeInterface`)
+### 3.17 `phrame.admin_theme` (`AdminThemeInterface`)
 
-Registers a pluggable Admin UI theme selectable at `/admin/appearance` or in `config/sync/admin.settings.json`.
+Registers a pluggable Admin UI theme (extending `PhrameCms\Theme\Contract\ThemeInterface`) selectable at `/admin/appearance` or in `config/sync/admin.settings.json`.
 
 ```php
 use PhrameCms\Admin\Contract\AdminThemeInterface;
@@ -608,9 +770,9 @@ final readonly class AcmeDarkTheme implements AdminThemeInterface
 // $builder->autowire(AcmeDarkTheme::class, [AdminThemeInterface::SERVICE_TAG]);
 ```
 
-### 3.13 `phrame.admin_template_namespace` (`AdminTemplateNamespaceProviderInterface`)
+### 3.18 `phrame.admin_template_namespace` (`AdminTemplateNamespaceProviderInterface`)
 
-Registers a module-scoped Twig namespace (matching `/\A[a-z][a-z0-9_]*\z/`, cannot be `admin_base`) so custom pages and widgets can reference `@my_module/...`.
+Registers a module-scoped Twig namespace (extending `PhrameCms\Theme\Contract\TemplateNamespaceProviderInterface`; matching `/\A[a-z][a-z0-9_]*\z/`, cannot be `admin_base`) so custom Admin pages and widgets can reference `@my_module/...`.
 
 ```php
 use PhrameCms\Admin\Contract\AdminTemplateNamespaceProviderInterface;
@@ -627,48 +789,62 @@ final readonly class AcmeTemplateNamespaceProvider implements AdminTemplateNames
 // $builder->autowire(AcmeTemplateNamespaceProvider::class, [AdminTemplateNamespaceProviderInterface::SERVICE_TAG]);
 ```
 
-### 3.14 `phrame.admin_field_widget` (`FieldFormWidgetInterface`)
+### 3.19 `phrame.admin_asset_provider` (`AdminAssetProviderInterface`)
 
-Customizes `/admin/content/...` HTML form rendering, value formatting, and POST submission coercion for any built-in or custom field type.
+Registers module- or widget-owned static CSS/JS assets (extending `PhrameCms\Theme\Contract\AssetProviderInterface`) served safely under `/admin/assets/ext/{namespace}/{file}` and optionally enqueued into `<head>` under the Admin UI's strict `default-src 'self'` CSP.
 
 ```php
-use PhrameCms\Admin\Contract\FieldFormWidgetInterface;
-use PhrameCms\Admin\Form\FieldCoercionResult;
-use PhrameCms\Admin\Form\FormFieldDescriptor;
-use PhrameCms\Core\Schema\ValidationError;
-use PhrameCms\Entity\Schema\FieldInstanceDefinition;
-use PhrameCms\Entity\Schema\FieldStorageDefinition;
+use PhrameCms\Admin\Contract\AdminAssetProviderInterface;
 
-final readonly class MoneyFieldWidget implements FieldFormWidgetInterface
+final readonly class AcmeAdminAssetProvider implements AdminAssetProviderInterface
 {
-    public function supports(string $fieldType): bool { return $fieldType === 'money'; }
-    public function inputType(FieldStorageDefinition $storage, FieldInstanceDefinition $instance): string { return 'text'; }
-    public function template(): ?string { return '@acme/widgets/money.html.twig'; }
-
-    public function coerce(mixed $rawValue, FormFieldDescriptor $descriptor, string $path): FieldCoercionResult
+    public function namespace(): string { return 'acme'; }
+    public function assets(): array
     {
-        if (!is_string($rawValue) || trim($rawValue) === '') {
-            return FieldCoercionResult::empty();
-        }
-        if (preg_match('/\A(\d+)(?:\.(\d{2}))?\s+([A-Z]{3})\z/', trim($rawValue), $m) !== 1) {
-            return FieldCoercionResult::errors([new ValidationError($path, 'Expected "19.99 USD".', 'format')]);
-        }
+        return [
+            'money-widget.js' => ['path' => __DIR__ . '/assets/money-widget.js', 'contentType' => 'application/javascript; charset=utf-8'],
+        ];
+    }
+    public function stylesheets(): array { return []; }
+    public function scripts(): array { return ['/admin/assets/ext/acme/money-widget.js']; }
+    public function pathPrefixes(): array { return ['/admin/content']; }
+}
+// Registration:
+// $builder->autowire(AcmeAdminAssetProvider::class, [AdminAssetProviderInterface::SERVICE_TAG]);
+```
 
-        return FieldCoercionResult::value([
-            'amount_cents' => ((int) $m[1] * 100) + ($m[2] !== '' ? (int) $m[2] : 0),
-            'currency' => $m[3],
-        ]);
+### 3.20 `phrame.admin_dashboard_widget` (`AdminDashboardWidgetInterface`)
+
+Contributes permission-filtered KPI cards and/or server-rendered template partial cards to the `/admin` Dashboard without exposing Twig types.
+
+```php
+use PhrameCms\Admin\Contract\AdminDashboardWidgetInterface;
+use PhrameCms\Core\Contract\ActorInterface;
+use PhrameCms\Core\Operation\ExecutionContext;
+
+final readonly class AcmeDashboardWidget implements AdminDashboardWidgetInterface
+{
+    public function id(): string { return 'acme.overview'; }
+    public function title(): string { return 'Acme Overview'; }
+    public function weight(): int { return 50; }
+    public function requiredPermission(): ?string { return 'acme.read'; }
+
+    public function kpiItems(ActorInterface $actor, ExecutionContext $context): array
+    {
+        return [
+            ['label' => 'Active Items', 'value' => 42, 'href' => '/admin/acme', 'link_label' => 'View all'],
+        ];
     }
 
-    public function formatForForm(mixed $value, FormFieldDescriptor $descriptor): string
+    public function template(): ?string { return '@acme/dashboard/panel.html.twig'; }
+
+    public function templateContext(ActorInterface $actor, ExecutionContext $context): array
     {
-        return is_array($value) && is_int($value['amount_cents'] ?? null) && is_string($value['currency'] ?? null)
-            ? sprintf('%d.%02d %s', intdiv($value['amount_cents'], 100), $value['amount_cents'] % 100, $value['currency'])
-            : '';
+        return ['status' => 'healthy'];
     }
 }
 // Registration:
-// $builder->autowire(MoneyFieldWidget::class, [FieldFormWidgetInterface::SERVICE_TAG]);
+// $builder->autowire(AcmeDashboardWidget::class, [AdminDashboardWidgetInterface::SERVICE_TAG]);
 ```
 
 ---
@@ -776,28 +952,32 @@ As of `v0.2.0`, reusable HTTP, user, and entity presentation utilities live in `
 
 ---
 
-## 6. Admin UI Extensibility
+## 6. Theming, Forms & Admin UI Extensibility
 
-### Sidebar Navigation (`AdminMenuProviderInterface`)
+### Sidebar Navigation & Dashboard Widgets (`AdminMenuProviderInterface`, `AdminDashboardWidgetInterface`)
 - `AdminMenuBuilder` collects all `phrame.admin_menu` providers, groups items by `$item->group`, sorts by `$item->weight`, and automatically hides any item whose `$item->requiredPermission` is denied for the active actor via `PolicyEnforcerInterface`.
+- `AdminDashboardWidgetInterface` (`phrame.admin_dashboard_widget`) lets custom modules contribute permission-filtered KPI items and/or namespaced template cards to `/admin`, ordered by `weight()` with safe URL validation on KPI `href` values.
 
-### Template Namespaces & Override Precedence (`AdminTemplateNamespaceProviderInterface`)
-- `TwigTemplateRenderer` registers the built-in Admin templates under `@admin_base` and resolves default templates in order:
+### Template Namespaces, Static Assets & Override Precedence
+- `PhrameCms\Theme\Bridge\TwigTemplateRenderer` backs both the public site renderer (`ThemeModule::SITE_RENDERER_SERVICE`, scope `'site'`, aliased as `PhrameCms\Theme\Contract\TemplateRendererInterface`) and the Admin UI renderer (`AdminModule::RENDERER_SERVICE`, scope `'admin'`, base namespace `@admin_base`).
+- For Admin templates, `TwigTemplateRenderer` resolves default templates in order:
   1. Project overrides (`templates/admin/`, or `PHRAME_ADMIN_TEMPLATES_DIR`)
   2. Active theme paths (`AdminThemeInterface::templatePaths()`)
   3. Built-in `phramecms/admin` templates (`@admin_base`)
-- For every custom module namespace (e.g., `@acme`), `TwigTemplateRenderer` automatically checks `<projectOverridePath>/modules/<namespace>/` (e.g., `templates/admin/modules/acme/`) **ahead of** the module's own template directory. Site owners can therefore override any single module template without editing `vendor/`.
-- Custom Admin pages should extend `layout.html.twig` (to inherit the active theme) and render via `AdminResponder::renderPage($request, '@acme/page.html.twig', 'Page Title', $context)`, which automatically provides `page_title`, `current_path`, `csrf_token`, `actor`, `nav_groups`, and `theme`.
+- For every custom module namespace (e.g., `@acme` via `SiteTemplateNamespaceProviderInterface` or `AdminTemplateNamespaceProviderInterface`), `TwigTemplateRenderer` automatically checks `<projectOverridePath>/modules/<namespace>/` (e.g., `templates/admin/modules/acme/`) **ahead of** the module's own template directory. Site owners can therefore override any single module template without editing `vendor/`.
+- Module-owned static CSS/JS assets are registered via `SiteAssetProviderInterface` (served under `/theme/assets/ext/{namespace}/{file}`) or `AdminAssetProviderInterface` (served under `/admin/assets/ext/{namespace}/{file}`), validated by `PhrameCms\Theme\Asset\AssetRegistry` with reserved-namespace and same-origin CSP checks.
+- Custom Admin pages should extend `layout.html.twig` (to inherit the active theme) and render via `AdminResponder::renderPage($request, '@acme/page.html.twig', 'Page Title', $context)`, which automatically provides `page_title`, `current_path`, `csrf_token`, `actor`, `nav_groups`, and `theme`. Public site pages render via `PhrameCms\Theme\Contract\HtmlResponderInterface`.
 
 ### Custom Form Widgets (`FieldFormWidgetInterface`)
-- `SchemaFormMapper` and `FormViewBuilder` resolve `phrame.admin_field_widget` services in descending tag priority order; the first widget where `supports($fieldType)` returns `true` handles that field type.
-- `inputType()` must return one of `FormFieldDescriptor::INPUT_TYPES` (`text`, `textarea`, `number`, `checkbox`, `datetime-local`, `json`, `color`, `date`, `time`, `email`, `url`, `tel`, `range`, `search`).
-- Returning a template name from `template()` (e.g., `@acme/widgets/money.html.twig`) causes `partials/form_fields.html.twig` to render `{% include field.widget_template with { field: field } only %}`; returning `null` uses the built-in HTML control.
-- `coerce()` returns `FieldCoercionResult::value($v)`, `FieldCoercionResult::empty()`, or `FieldCoercionResult::errors([new ValidationError(...)])` (which surfaces inline per-field errors with HTTP `422`).
+- `PhrameCms\Form\SchemaFormMapper` and `PhrameCms\Form\FormViewBuilder` resolve `phrame.field_widget` (`PhrameCms\Form\Contract\FieldFormWidgetInterface::SERVICE_TAG`) services in descending tag priority order. Widgets implementing `PhrameCms\Form\Contract\ContextAwareFieldFormWidgetInterface` match via `supportsContext(FieldWidgetContext $context)` (allowing scope-specific behavior between `FormModule::SITE_SCOPE` and `FormModule::ADMIN_SCOPE`, `$context->textFormat`, etc.); otherwise the first widget where `supports($fieldType)` returns `true` handles that field type.
+- `inputType(?FieldStorageDefinition $storage = null, ?FieldInstanceDefinition $instance = null): string` receives `null` storage/instance arguments for standalone (non-entity) forms and must return one of `PhrameCms\Form\FormFieldDescriptor::INPUT_TYPES` (`text`, `textarea`, `number`, `checkbox`, `datetime-local`, `json`, `color`, `date`, `time`, `email`, `url`, `tel`, `range`, `search`, `password`, `hidden`).
+- Returning a template name from `template()` (e.g., `@acme/widgets/money.html.twig`) causes `@form/fields.html.twig` (and Admin's `partials/form_fields.html.twig`) to render `{% include field.widget_template with { field: field } only %}`; returning `null` uses the built-in HTML control. For multi-value fields, implementing `PhrameCms\Form\Contract\RepeaterItemFieldFormWidgetInterface` and returning a partial from `itemTemplate()` renders each item inside PhrameCMS's built-in `[data-repeater]` wrapper.
+- `coerce()` returns `FieldCoercionResult::value($v)`, `FieldCoercionResult::empty()`, `FieldCoercionResult::delegate()` (delegating to `SchemaFormMapper`'s built-in coercion for presentation-only widgets), or `FieldCoercionResult::errors([new ValidationError(...)])` (surfacing inline per-field errors with HTTP `422`).
+- `formatForForm()` returns a formatted `string`, or `null` to fall back to `FormViewBuilder`'s built-in formatting.
 
 ### Hexagonal Twig Rules
-- Twig (`Twig\Environment`, `Twig\Loader\FilesystemLoader`) is strictly encapsulated inside `PhrameCms\Admin\Bridge\TwigTemplateRenderer` (Anti-Corruption Layer) and is **never** exposed in any public PhrameCMS contract or method signature.
-- `TwigTemplateRenderer` enforces `autoescape => 'html'` and `strict_variables => true`. Custom modules MUST depend only on `TemplateRendererInterface` or `AdminResponder` and render plain associative arrays into `.html.twig` templates.
+- Twig (`Twig\Environment`, `Twig\Loader\FilesystemLoader`) is strictly encapsulated inside `PhrameCms\Theme\Bridge\TwigTemplateRenderer` (Anti-Corruption Layer) and is **never** exposed in any public PhrameCMS contract or method signature.
+- `TwigTemplateRenderer` enforces `autoescape => 'html'` and `strict_variables => true`. Custom modules MUST depend only on `PhrameCms\Theme\Contract\TemplateRendererInterface`, `PhrameCms\Theme\Contract\HtmlResponderInterface`, or `PhrameCms\Admin\Contract\AdminResponderInterface` (or `AdminResponder`) and render plain associative arrays into `.html.twig` templates.
 
 ---
 
@@ -828,7 +1008,7 @@ As of `v0.2.0`, reusable HTTP, user, and entity presentation utilities live in `
      "type": "library",
      "require": {
        "php": "^8.5",
-       "phramecms/core": "^0.1 || dev-main"
+       "phramecms/core": "^0.2"
      },
      "autoload": {
        "psr-4": { "Acme\\Catalog\\": "src/" }
@@ -925,4 +1105,4 @@ final class CatalogModuleTest extends TestCase
 }
 ```
 
-Inside a `phramecms/skeleton` project, you can boot the complete 10-module stack (including `config/modules.php` discovery, `AdminModule`, `EntityModule`, `ProposalModule`, and `CliApplication`) directly via `AppBootstrap::boot(new AppConfig(projectRoot: $tempDir, dsn: 'memory://', configSyncDir: $tempDir . '/config/sync', debug: false, discoverComposerModules: false))`.
+Inside a `phramecms/skeleton` project, you can boot the complete 12-module stack (including `config/modules.php` discovery, `ThemeModule`, `FormModule`, `AdminModule`, `EntityModule`, `ProposalModule`, and `CliApplication`) directly via `AppBootstrap::boot(new AppConfig(projectRoot: $tempDir, dsn: 'memory://', configSyncDir: $tempDir . '/config/sync', debug: false, discoverComposerModules: false))`.

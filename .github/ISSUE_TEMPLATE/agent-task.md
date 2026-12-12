@@ -25,4 +25,5 @@ labels:
 ## Verification Command
 ```bash
 composer check
+composer --working-dir=tests/e2e check
 ```
