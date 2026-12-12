@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -263,7 +266,11 @@ jobs:
         run: composer --working-dir=tests/e2e audit --no-interaction --abandoned=report
 
       - name: Run E2E quality & PHPUnit suite
-        run: composer --working-dir=tests/e2e check
+        run: |
+          composer --working-dir=tests/e2e lint
+          composer --working-dir=tests/e2e stan
+          composer --working-dir=tests/e2e cs:check
+          tests/e2e/vendor/bin/phpunit -c tests/e2e/phpunit.xml.dist --fail-on-skipped
 
       - name: Save E2E Composer cache
         if: github.ref == 'refs/heads/main' && steps.e2e-composer-cache.outputs.cache-hit != 'true'
