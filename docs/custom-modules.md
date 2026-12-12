@@ -563,7 +563,7 @@ final readonly class AcmeResourceProvider implements McpResourceProviderInterfac
 
 ### 3.11 `phrame.site_theme` (`SiteThemeInterface`)
 
-Registers a pluggable public site theme (extending `PhrameCms\Theme\Contract\ThemeInterface`), selectable via `site.settings` (`SiteSettingsResolver`) and `/admin/appearance`. When at least one `SiteThemeInterface` or `SiteAssetProviderInterface` is registered, `ThemeRouteProvider` serves allowlisted theme assets under `/theme/assets/{file}` (configurable via `ThemeModule::$siteAssetsUrlPrefix`).
+Registers a pluggable public site theme (extending `PhrameCms\Theme\Contract\ThemeInterface`), selectable via `site.settings` (`SiteSettingsResolver`) and `/admin/appearance`. When at least one `SiteThemeInterface` or `SiteAssetProviderInterface` is registered, `ThemeRouteProvider` serves allowlisted theme assets under `/theme/assets/{file}` (configurable via `ThemeModule::__construct(siteAssetsUrlPrefix: ...)`).
 
 ```php
 use PhrameCms\Theme\Contract\SiteThemeInterface;
