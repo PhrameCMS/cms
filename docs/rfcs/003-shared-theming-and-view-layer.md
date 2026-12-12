@@ -1,8 +1,11 @@
 # PhrameCMS — RFC 003: Shared Theming & View Layer (`phramecms/theme`)
 
-- **Status**: Accepted
+> **Historical Record:** This RFC was implemented in `v0.3.0` and is retained as an architectural decision record. For current contracts, APIs, and usage, treat [`PhrameCMS/theme`](https://github.com/PhrameCMS/theme), [`PhrameCMS/admin`](https://github.com/PhrameCMS/admin), and [`PhrameCMS/docs`](https://github.com/PhrameCMS/docs) as the authoritative source of truth.
+
+- **Status**: Implemented
 - **Target Package(s)**: `phramecms/theme` (`PhrameCms\Theme\`), `phramecms/admin`, `phramecms/cms`, `phramecms/skeleton`
 - **Tracking Issue**: [`PhrameCMS/cms#12`](https://github.com/PhrameCMS/cms/issues/12)
+- **Implemented In**: [`PhrameCMS/theme`](https://github.com/PhrameCMS/theme) (`v0.3.0`), [`PhrameCMS/admin`](https://github.com/PhrameCMS/admin) (`v0.3.0`), [`PhrameCMS/cms`](https://github.com/PhrameCMS/cms) (`v0.3.0`), [`PhrameCMS/skeleton`](https://github.com/PhrameCMS/skeleton) (`v0.3.0`), and [`PhrameCMS/docs`](https://github.com/PhrameCMS/docs)
 - **Shipped Prerequisites (`v0.2.0` / `v0.2.1`)**:
   - `phramecms/routing` (`v0.2.1`): `SafeUrlValidator`, `RequestHelper`, `SessionRoute`, `SecurityHeadersMiddleware`, `CsrfMiddleware`
   - `phramecms/user` (`v0.2.0`): `ActorLabelResolver`, `HttpRequestContext`
