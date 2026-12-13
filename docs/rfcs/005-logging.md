@@ -1,8 +1,11 @@
 # PhrameCMS — RFC 005: Structured Operational Logging & Diagnostics (`phramecms/logging`)
 
-- **Status**: Accepted
+> **Historical Record:** This RFC was implemented across `phramecms/logging` (`v0.3.0`), `phramecms/core` (`v0.3.1`), `phramecms/user` (`v0.3.2`), and the `v0.3.1` official module wave, and is retained as an architectural decision record. For current contracts, APIs, and usage, treat [`PhrameCMS/logging`](https://github.com/PhrameCMS/logging), [`PhrameCMS/core`](https://github.com/PhrameCMS/core), and [`PhrameCMS/docs`](https://github.com/PhrameCMS/docs) as the authoritative source of truth.
+
+- **Status**: Implemented
 - **Target Package(s)**: `phramecms/core` (Wave 0 contracts), `phramecms/logging` (`PhrameCms\Logging\`, Wave 1), plus instrumentation and integration in `phramecms/database`, `phramecms/routing`, `phramecms/user`, `phramecms/config`, `phramecms/entity`, `phramecms/api`, `phramecms/mcp`, `phramecms/cli`, `phramecms/admin`, `phramecms/cms`, and `phramecms/skeleton`
 - **Tracking Issue**: [`PhrameCMS/cms#27`](https://github.com/PhrameCMS/cms/issues/27)
+- **Implemented In**: [`PhrameCMS/logging`](https://github.com/PhrameCMS/logging) (`v0.3.0`), [`PhrameCMS/core`](https://github.com/PhrameCMS/core) (`v0.3.1`), [`PhrameCMS/routing`](https://github.com/PhrameCMS/routing) (`v0.3.1`), [`PhrameCMS/database`](https://github.com/PhrameCMS/database) (`v0.3.1`), [`PhrameCMS/config`](https://github.com/PhrameCMS/config) (`v0.3.1`), [`PhrameCMS/user`](https://github.com/PhrameCMS/user) (`v0.3.2`), [`PhrameCMS/entity`](https://github.com/PhrameCMS/entity) (`v0.3.1`), [`PhrameCMS/api`](https://github.com/PhrameCMS/api) (`v0.3.1`), [`PhrameCMS/mcp`](https://github.com/PhrameCMS/mcp) (`v0.3.1`), [`PhrameCMS/cli`](https://github.com/PhrameCMS/cli) (`v0.3.1`), [`PhrameCMS/admin`](https://github.com/PhrameCMS/admin) (`v0.3.1`), [`PhrameCMS/cms`](https://github.com/PhrameCMS/cms), [`PhrameCMS/skeleton`](https://github.com/PhrameCMS/skeleton), and [`PhrameCMS/docs`](https://github.com/PhrameCMS/docs)
 
 This RFC specifies the architecture, PHP 8.5 contracts, Monolog v3 pipeline, two-layer bootstrap/CMS configuration model, mandatory secret-redaction and security threat model, cross-module instrumentation standards, queryable multi-surface diagnostics (`log.list`, CLI, MCP, Admin UI), and implementation wave plan for **Structured Operational Logging & Diagnostics** in PhrameCMS via a dedicated Wave-1 module, **`phramecms/logging`**.
 

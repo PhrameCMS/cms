@@ -3,13 +3,13 @@
 ## 1. Design Goals
 - **AI-First**: Every content and configuration mutation is exposed through self-describing, JSON-Schema-validated, permission-checked, auditable **Operations** supporting `dry_run` previews and rollback.
 - **Plug-and-Play Headless API**: Defining an entity type, bundle, or Drupal-style field immediately updates REST/JSON:API routes, OpenAPI 3.1 specs, MCP tools/resources, and CLI introspection.
-- **Micro-Kernel Modularity**: `phramecms/core` contains zero CMS business logic; every capability (DB, Config, Routing, Entity/Fields, Users/Auth, Theming/Views, Forms, API, MCP, CLI, Admin UI, Change Proposals) is a standalone Composer module.
+- **Micro-Kernel Modularity**: `phramecms/core` contains zero CMS business logic; every capability (Logging, DB, Config, Routing, Entity/Fields, Users/Auth, Theming/Views, Forms, API, MCP, CLI, Admin UI, Change Proposals) is a standalone Composer module.
 
 ## 2. Dependency Waves
 
 ```
 Wave 0: core
-Wave 1: database  |  config (optional -> database)  |  routing
+Wave 1: logging (opt -> database, config, cli, mcp, admin)  |  database  |  config (optional -> database)  |  routing
         theme (-> core, routing, opt config)
 Wave 2: user (-> core, database, opt routing)
         entity (-> core, database, config)
@@ -19,7 +19,7 @@ Wave 3: api (-> core, routing, entity, config, opt user)
         mcp (-> core, opt user, opt routing)
         cli (-> core)
         admin (-> core, routing, user, entity, config, theme, form, opt proposal)
-Wave 4: cms (Composer metapackage pinning core + all 12 official modules) + starter project (`phramecms/skeleton`) / E2E suite
+Wave 4: cms (Composer metapackage pinning core + all 13 official modules) + starter project (`phramecms/skeleton`) / E2E suite
 ```
 
 ## 3. Centralized Operation Pipeline (Core)

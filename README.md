@@ -10,7 +10,7 @@
 
 Composer **metapackage** (`"type": "metapackage"`) and ecosystem architecture documentation for **PhrameCMS** — an AI-first, API-native, micro-kernel modular PHP 8.5 CMS.
 
-Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of 12 official PhrameCMS modules (`database`, `config`, `routing`, `entity`, `user`, `theme`, `form`, `api`, `mcp`, `cli`, `admin`, `proposal`) with compatible version constraints.
+Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of 13 official PhrameCMS modules (`logging`, `database`, `config`, `routing`, `entity`, `user`, `theme`, `form`, `api`, `mcp`, `cli`, `admin`, `proposal`) with compatible version constraints.
 
 ## What Lives Here
 
@@ -25,12 +25,14 @@ Installing `phramecms/cms` pulls in `phramecms/core` together with the curated s
     - [RFC 002: Declarative Starter Schema Recipes (`phramecms/recipes`)](docs/rfcs/002-starter-recipes.md)
     - [RFC 003: Shared Theming & View Layer (`phramecms/theme`)](docs/rfcs/003-shared-theming-and-view-layer.md)
     - [RFC 004: Interactive Form Engine (`phramecms/form`)](docs/rfcs/004-interactive-form-engine.md)
+    - [RFC 005: Structured Operational Logging & Diagnostics (`phramecms/logging`)](docs/rfcs/005-logging.md)
 
 ## Included Modules
 
 | Repository | Composer Package | Role |
 | :--- | :--- | :--- |
 | [`PhrameCMS/core`](https://github.com/PhrameCMS/core) | `phramecms/core` | Micro-kernel: PSR-11 DI + tags, module DAG loader, PSR-14 events, Operation Pipeline |
+| [`PhrameCMS/logging`](https://github.com/PhrameCMS/logging) | `phramecms/logging` | Structured Monolog v3 operational logging, secret redaction, JSONL/DB sinks & CLI/MCP/Admin log diagnostics |
 | [`PhrameCMS/database`](https://github.com/PhrameCMS/database) | `phramecms/database` | DB abstraction: `QueryBuilder`, `SchemaBuilder`, PDO & InMemory drivers |
 | [`PhrameCMS/config`](https://github.com/PhrameCMS/config) | `phramecms/config` | Config management: active store, export/import, JSON Schema validation, dry-run & rollback |
 | [`PhrameCMS/routing`](https://github.com/PhrameCMS/routing) | `phramecms/routing` | PSR-7/15 HTTP router, middleware pipeline, RFC 9457 error handling |

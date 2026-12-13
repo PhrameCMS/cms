@@ -1,6 +1,6 @@
 # PhrameCMS — Custom Module Extension Specification
 
-This document is the authoritative specification for authoring, packaging, securing, and testing custom modules in **PhrameCMS**. Every interface, constant, method signature, and invariant below reflects the merged contracts across `phramecms/core`, all 12 official modules (`database`, `config`, `routing`, `user`, `entity`, `theme`, `form`, `proposal`, `api`, `mcp`, `cli`, `admin`), and `phramecms/skeleton`.
+This document is the authoritative specification for authoring, packaging, securing, and testing custom modules in **PhrameCMS**. Every interface, constant, method signature, and invariant below reflects the merged contracts across `phramecms/core`, all 13 official modules (`logging`, `database`, `config`, `routing`, `user`, `entity`, `theme`, `form`, `proposal`, `api`, `mcp`, `cli`, `admin`), and `phramecms/skeleton`.
 
 ---
 
@@ -73,6 +73,7 @@ Official module names for `dependencies()`:
 
 | Module Class | Dependency Name Constant / Value |
 | :--- | :--- |
+| `PhrameCms\Logging\LoggingModule` | `LoggingModule::NAME` (`'phrame.logging'`) |
 | `PhrameCms\Database\DatabaseModule` | `DatabaseModule::NAME` (`'phrame.database'`) |
 | `PhrameCms\Config\ConfigModule` | `ConfigModule::NAME` (`'phrame.config'`) |
 | `PhrameCms\Routing\RoutingModule` | `RoutingModule::NAME` (`'phrame.routing'`) |

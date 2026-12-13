@@ -16,6 +16,8 @@ use PhrameCms\Config\Contract\SnapshotStoreInterface;
 use PhrameCms\Config\Storage\DatabaseConfigStorage;
 use PhrameCms\Config\Storage\DatabaseSnapshotStore;
 use PhrameCms\Config\Storage\InMemoryConfigStorage;
+use PhrameCms\Core\Contract\LogContextStoreInterface;
+use PhrameCms\Core\Contract\LoggerChannelFactoryInterface;
 use PhrameCms\Core\Contract\ModuleInterface;
 use PhrameCms\Core\Contract\OperationInterface;
 use PhrameCms\Core\Kernel;
@@ -25,6 +27,10 @@ use PhrameCms\Database\Contract\ConnectionInterface;
 use PhrameCms\Database\DatabaseModule;
 use PhrameCms\Entity\EntityModule;
 use PhrameCms\Form\FormModule;
+use PhrameCms\Logging\Config\LoggingConfig;
+use PhrameCms\Logging\Config\LogSink;
+use PhrameCms\Logging\LoggingModule;
+use PhrameCms\Logging\Schema\LoggingSchemaInstaller;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\HttpKernel;
@@ -47,6 +53,8 @@ final readonly class E2eHarness
     public HttpKernel $httpKernel;
     public CliApplication $cli;
     public AuditRepositoryInterface $auditRepository;
+    public LoggerChannelFactoryInterface $loggerFactory;
+    public LogContextStoreInterface $logContext;
     public Psr17Factory $psr17;
     public InMemoryConfigStorage $syncStorage;
 
@@ -60,10 +68,16 @@ final readonly class E2eHarness
         ?FormModule $formModule = null,
         ?AdminModule $adminModule = null,
         bool $includeAdmin = true,
+        ?LoggingModule $loggingModule = null,
+        bool $installLoggingSchema = false,
     ) {
         $syncStorage = new InMemoryConfigStorage();
 
         $modules = [
+            $loggingModule ?? new LoggingModule(new LoggingConfig(
+                sinks: [LogSink::Null],
+                registerErrorHandlers: false,
+            )),
             new DatabaseModule($connectionDsn),
             new ConfigModule(
                 storage: static fn(ContainerInterface $c): ConfigStorageInterface => new DatabaseConfigStorage(
@@ -97,6 +111,10 @@ final readonly class E2eHarness
 
         $container = $this->kernel->container();
 
+        if ($installLoggingSchema && $container->has(LoggingSchemaInstaller::class)) {
+            self::resolveService($container, LoggingSchemaInstaller::class)->install();
+        }
+
         $this->syncStorage = $syncStorage;
         $this->connection = self::resolveService($container, ConnectionInterface::class);
         $this->operationBus = self::resolveService($container, OperationBus::class);
@@ -104,6 +122,8 @@ final readonly class E2eHarness
         $this->httpKernel = self::resolveService($container, HttpKernel::class);
         $this->cli = self::resolveService($container, CliApplication::class);
         $this->auditRepository = self::resolveService($container, AuditRepositoryInterface::class);
+        $this->loggerFactory = self::resolveService($container, LoggerChannelFactoryInterface::class);
+        $this->logContext = self::resolveService($container, LogContextStoreInterface::class);
         $this->psr17 = self::resolveService($container, Psr17Factory::class);
     }
 
