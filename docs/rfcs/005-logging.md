@@ -14,10 +14,10 @@ This RFC specifies the architecture, PHP 8.5 contracts, Monolog v3 pipeline, two
 
 PhrameCMS already ships a dedicated **Audit Trail** (`PhrameCms\Core\Contract\AuditLoggerInterface`, `AuditRecord`, and `PhrameCms\User\Audit\DatabaseAuditLogger`) that records an immutable, actor-attributed compliance log of every `OperationBus` execution (actor ID/type, `on_behalf_of`, operation name, target, before/after state hashes, `dry_run`, `correlation_id`).
 
-However, **operational/diagnostic logging** is a fundamentally different concern that currently has no runtime implementation in PhrameCMS — even though `phramecms/core` already requires `psr/log: ^3.0`:
+However, **operational/diagnostic logging** is a fundamentally different concern that currently has no runtime implementation or PSR-3 binding in PhrameCMS:
 
 1. **Compliance vs. Diagnostics**: Mixing high-volume runtime warnings, unhandled exception stack traces, slow SQL warnings, and PHP deprecations into `phrame_audit_log` degrades audit queryability, inflates compliance tables, and blurs the boundary between *who mutated state* and *what failed operationally*.
-2. **Silent Failures Today**: `Routing\HttpKernel::handle()` catches unhandled `Throwable` instances and converts them into RFC 7807 Problem Details without logging the underlying exception; `OperationBus`, `Database`, `User` auth/rate-limiting, `Mcp`, and `Cli` have no standard PSR-3 channel to emit structured diagnostics.
+2. **Silent Failures Today**: `Routing\HttpKernel::handle()` catches unhandled `Throwable` instances and converts them into RFC 9457 Problem Details without logging the underlying exception; `OperationBus`, `Database`, `User` authentication, `Mcp`, and `Cli` have no standard PSR-3 channel to emit structured diagnostics.
 3. **Shared Correlation Without Shared Storage**: Keeping operational logging in its own pipeline while automatically attaching the exact same `correlation_id` already propagated by `HttpKernel` (`X-Correlation-Id`) and `ExecutionContext::$correlationId` lets both humans and AI agents join any `AuditRecord` directly to the runtime logs emitted during that request or operation.
 
 ### 1.2 Architectural Influences from Established CMS Platforms
@@ -32,7 +32,7 @@ RFC 005 deliberately combines proven patterns from mature PHP and headless CMS e
 
 ### 1.3 Goals
 
-- **Zero-dependency core logging contracts (Wave 0)**: Add `LoggerChannelFactoryInterface`, `LogContextStoreInterface`, `AmbientLogContextStore`, and `NullLoggerChannelFactory` to `phramecms/core`, and register default `NullLogger` / `NullLoggerChannelFactory` / `AmbientLogContextStore` bindings in `Kernel` so any official or custom module can inject PSR-3 logging with zero coupling to `phramecms/logging`.
+- **Minimal PSR-3 core logging contracts (Wave 0)**: Add `"psr/log": "^3.0"` (a pure PSR interface package, zero concrete runtime dependencies) to `phramecms/core`, introduce `LoggerChannelFactoryInterface`, `LogContextStoreInterface`, `AmbientLogContextStore`, and `NullLoggerChannelFactory`, and register default `NullLogger` / `NullLoggerChannelFactory` / `AmbientLogContextStore` bindings in `Kernel` so any official or custom module can inject PSR-3 logging with zero coupling to `phramecms/logging`.
 - **Monolog v3-backed official module (`phramecms/logging`, Wave 1)**: Implement `MonologChannelFactory`, mandatory last-stage `SecretRedactionProcessor`, `AmbientContextProcessor`, canonical OTel-aligned JSONL formatting, built-in sinks (`stderr`, rotating JSONL `file`, `syslog`, opt-in capped `db` ring-buffer with re-entrancy/failure circuit breaker, optional `fingers_crossed` wrapper), PHP error/exception/shutdown handler, and DI extension tags (`phrame.log_handler`, `phrame.log_processor`).
 - **Two-layer configuration lifecycle**: Environment/bootstrap (`AppConfig` / `.env`) owns base sink destinations, fallback behavior, and hard caps so logging works *before* `DatabaseModule` and `ConfigModule` boot; optional `phramecms/config` (`logging.settings`) layers portable runtime overrides (per-channel levels, slow-query threshold, DB retention) once booted.
 - **Safe, practical `skeleton` default (`stderr,file`)**: Stream to `stderr` (Docker/K8s/MCP-safe) AND write daily rotating JSONL files to `var/log/` (zero SQLite lock contention, persistent across local runs, immediately queryable by CLI/MCP/Admin UI), with 1-env-var switching (`PHRAME_LOG_SINKS=stderr`) for read-only production containers and opt-in `db` sink for SQL-indexed querying.
@@ -54,7 +54,7 @@ RFC 005 deliberately combines proven patterns from mature PHP and headless CMS e
 
 ### 2.1 Dependency Wave Position
 
-`phramecms/core` remains in **Wave 0** with zero new Composer dependencies (`psr/log: ^3.0` is already required). `phramecms/logging` sits in **Wave 1** alongside `database`, `config`, `routing`, and `theme`, with optional `class_exists(...)` integration hooks for sibling modules:
+`phramecms/core` remains in **Wave 0** and adds only `"psr/log": "^3.0"` (pure PSR-3 interface/null-logger package, zero concrete logging engine dependencies). `phramecms/logging` sits in **Wave 1** alongside `database`, `config`, `routing`, and `theme`, with optional `class_exists(...)` integration hooks for sibling modules:
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ flowchart LR
         logging["phramecms/logging\n(Monolog v3, Sinks, Redaction, PhpErrorHandler,\nLogReaderInterface, log.list / log.prune)"]
         database["phramecms/database\n(Slow-query & error logging)"]
         config["phramecms/config\n(Optional logging.settings)"]
-        routing["phramecms/routing\n(LogContextMiddleware, 5xx logging)"]
+        routing["phramecms/routing\n(HttpKernel log scope & 5xx logging)"]
     end
 
     subgraph W2["Wave 2 — Domain"]
@@ -195,8 +195,8 @@ $builder->alias(LoggerChannelFactoryInterface::class, NullLoggerChannelFactory::
 
 $builder->singleton(
     LoggerInterface::class,
-    static fn(TaggedContainerInterface $container): LoggerInterface => self::resolveTypedService(
-        $container,
+    static fn(TaggedContainerInterface $container): LoggerInterface => $container->getTyped(
+        LoggerChannelFactoryInterface::class,
         LoggerChannelFactoryInterface::class,
     )->channel(LoggerChannelFactoryInterface::DEFAULT_CHANNEL),
 );
@@ -207,7 +207,7 @@ Because `$module->register($builder)` runs afterward, `LoggingModule` overrides 
 In `OperationBus::__construct()`, optional nullable dependencies `?LoggerChannelFactoryInterface $loggerFactory = null` and `?LogContextStoreInterface $logContext = null` are appended with `null` defaults (100% backwards-compatible with existing tests). During `OperationBus::execute()`:
 - Wraps execution in `$logContext->with(['correlation_id' => ..., 'operation' => ..., 'actor_id' => ..., 'actor_type' => ...], ...)`.
 - Logs unexpected step-6 runtime `Throwable`s to the `'core'` channel at `error` level (`Operation "{operation}" failed with unhandled exception`, with `exception`, `operation`, `dry_run` in context).
-- Logs expected authorization/validation rejections at `debug` level so routine 403/422 responses do not flood `info`/`warning` logs.
+- Classifies `AuthorizationException` and `ValidationException` (whether thrown during steps 2–4 or from inside `OperationInterface::execute()` in step 6, such as `ConfigPermissionGuard` or input-semantic validators) as expected rejections logged at `debug` level so routine 403/422 responses do not flood `info`/`warning`/`error` logs.
 
 ---
 
@@ -325,13 +325,16 @@ flowchart LR
     Caller["Module calls\n$logger->error($msg, $ctx)"]
     Filter["Channel Level Gate\n(channel_levels / global level)"]
     P1["1. AmbientContextProcessor\n(correlation_id, transport, actor, op)"]
-    P2["2. PsrLogMessageProcessor\n(PSR-3 {key} interpolation)"]
-    P3["3. Custom Processors\n(tag: phrame.log_processor)"]
-    P4["4. SecretRedactionProcessor\n(ALWAYS LAST before handlers)"]
+    P2["2. SecretRedactionProcessor (Pre)\n(scrub sensitive context keys before interpolation)"]
+    P3["3. PsrLogMessageProcessor\n(PSR-3 {key} interpolation on redacted context)"]
+    P4["4. Custom Processors\n(tag: phrame.log_processor)"]
+    P5["5. SecretRedactionProcessor (Final)\n(ALWAYS LAST — scrubs custom extra/context & message patterns)"]
     Sinks["Handlers (Fault-Isolated)\nstderr | file (.jsonl) | syslog | db | phrame.log_handler"]
 
-    Caller --> Filter --> P1 --> P2 --> P3 --> P4 --> Sinks
+    Caller --> Filter --> P1 --> P2 --> P3 --> P4 --> P5 --> Sinks
 ```
+
+Running `SecretRedactionProcessor` both **before** `PsrLogMessageProcessor` (so `{password}` or `{token}` placeholders can never interpolate plaintext secrets into `$record->message`) and **strictly last** after all custom `phrame.log_processor` services (so third-party processors can never leak secrets into `context`/`extra`) enforces defense-in-depth across the entire pipeline.
 
 #### Extension Service Tags (Custom Modules & Third-Party Adapters)
 
@@ -386,12 +389,12 @@ The `CanonicalJsonLineFormatter` (used by `file` unconditionally and by `stderr`
     "route": "api.entity.create",
     "status": 500,
     "exception": {
-      "class": "PhrameCms\\Database\\Exception\\ConnectionException",
+      "class": "PhrameCms\\Database\\Exception\\DatabaseException",
       "message": "SQLSTATE[08006] Connection refused",
-      "file": "/app/vendor/phramecms/database/src/Connection/PdoConnection.php",
+      "file": "/app/vendor/phramecms/database/src/Connection/DbalConnection.php",
       "line": 84,
       "trace": [
-        "#0 /app/vendor/phramecms/entity/src/Storage/SqlEntityRepository.php(112): PdoConnection->execute()"
+        "#0 /app/vendor/phramecms/entity/src/Storage/DatabaseEntityRepository.php(112): DbalConnection->execute()"
       ]
     }
   },
@@ -418,13 +421,13 @@ Key invariants:
 3. **`syslog`**:
    - Delegates to Monolog `SyslogHandler('phramecms', LOG_USER)` for traditional Linux/systemd deployments.
 4. **`db` (`DatabaseLogHandler` — opt-in capped ring-buffer)**:
-   - Installed via `LoggingSchemaInstaller implements SchemaInstallerInterface` (`phrame.schema_installer`) only when `phramecms/database` is installed and `db` is enabled (or explicitly installed via `bin/phrame db:install`).
+   - Installed via `LoggingSchemaInstaller implements SchemaInstallerInterface` (`phrame.schema_installer`) only when `phramecms/database` is installed and `db` is enabled (or explicitly installed via `bin/phrame schema:install`).
    - Table `phrame_log_entries`:
      - `seq` (auto-increment primary key / monotonic ordering)
      - `id` (`VARCHAR(64)`, unique)
      - `occurred_at` (`VARCHAR(64)`, UTC RFC 3339, indexed)
      - `level` (`VARCHAR(16)`, indexed)
-     - `level_rank` (`INTEGER`, RFC 5424 numeric rank for fast `min_level` SQL filtering, indexed)
+     - `level_rank` (`INTEGER`, ascending Monolog severity scale `100` = `debug` .. `600` = `emergency` matching `Monolog\Level::value` for `level_rank >= :min_rank` SQL filtering, indexed)
      - `channel` (`VARCHAR(64)`, indexed)
      - `message` (`TEXT`)
      - `correlation_id` (`VARCHAR(191)`, nullable, indexed)
@@ -462,10 +465,10 @@ All official PhrameCMS packages adopt a consistent set of channel names and logg
 | `app` | `skeleton` / user projects | Default `Psr\Log\LoggerInterface` channel for custom project code. |
 | `php` | `phramecms/logging` | PHP warnings (`warning`), notices & deprecations (`notice`), fatal shutdown errors (`critical`). |
 | `core` | `phramecms/core` | `OperationBus` unhandled step-6 runtime exceptions (`error`); auth/validation rejections (`debug`); idempotency replay hits (`debug`). |
-| `routing` | `phramecms/routing` | New global `LogContextMiddleware` binds `correlation_id`, `transport=http`, `http_method`, `http_path`, and `route` into `LogContextStoreInterface`. `HttpKernel::handle()` logs 5xx / unclassified `Throwable`s (`error`, with `exception` object), malformed/unexpected 405/400 (`debug`/`info`), optional 4xx when `log_http_4xx=true` (`info`), and request completion timing (`debug` with `status`, `duration_ms`). |
+| `routing` | `phramecms/routing` | `HttpKernel::handle()` wraps the **entire** request lifecycle (route matching, middleware/handler pipeline, exception catching, and completion timing) in `$logContext->with(['correlation_id' => ..., 'transport' => 'http', 'http_method' => ..., 'http_path' => ...], ...)` and calls `$logContext->set('route', $match->route->name)` immediately after matching so 404/405, 5xx, and timing logs always retain ambient context. Logs 5xx / unclassified `Throwable`s (`error`, with `exception` object), malformed/unexpected 405/400 (`debug`/`info`), optional 4xx when `log_http_4xx=true` (`info`), and request completion timing (`debug` with `status`, `duration_ms`). |
 | `database` | `phramecms/database` | Connection & query execution failures (`error`, **parameterized SQL only — never log bound parameter values!**); slow queries exceeding `slow_query_threshold_ms` (`warning`, parameterized SQL + `duration_ms`); failed rollback (`error`). |
 | `config` | `phramecms/config` | Failed config import/rollback (`error`); schema validation mismatches during sync (`warning`). |
-| `user` | `phramecms/user` | Failed password login (`notice`, user ID / normalized identifier only — **never password**); failed agent token authentication (`warning`, `token_prefix` only — **never raw token**); rate-limit / lockout triggers (`warning`); one-time login link failures (`warning`) & redemptions (`info`). |
+| `user` | `phramecms/user` | Failed password login (`notice`, user ID / normalized identifier only — **never password**); failed agent token authentication (`warning`, `token_prefix` only — **never raw token**); one-time login link failures (`warning`) & redemptions (`info`); rate-limit / lockout triggers (`warning`, when present / future). |
 | `entity` | `phramecms/entity` | Unexpected persistence/reference-index errors (`error`); schema conflict rejections (`notice`). |
 | `api` | `phramecms/api` | Unhandled REST/JSON:API controller exceptions (`error`); OpenAPI generation anomalies (`warning`). |
 | `mcp` | `phramecms/mcp` | Binds `transport=mcp` + per-request `correlation_id` in `LogContextStoreInterface`; logs invalid JSON-RPC frames (`warning`) and unhandled tool/resource execution exceptions (`error`). |
@@ -584,7 +587,7 @@ Both follow PhrameCMS's deny-by-default policy (`PolicyEnforcerInterface`); wild
 
 | Threat | Attack / Failure Vector | Mandatory Mitigation |
 | :--- | :--- | :--- |
-| **Secret & Credential Leakage** | Passwords, Bearer/MCP agent tokens, session cookies, CSRF tokens, API keys, or DB DSN passwords logged in context arrays, HTTP headers, or exception stack traces (and subsequently read by operators or AI agents via `log.list`). | `SecretRedactionProcessor` runs **strictly last** before every handler. Recursively masks sensitive keys (`password`, `passwd`, `secret`, `token`, `api_key`, `apikey`, `authorization`, `cookie`, `set-cookie`, `private_key`, `dsn`, `passphrase`, `csrf`, `session_id` — preserving safe metadata keys `token_id`, `token_prefix`, mirroring `DatabaseAuditLogger`), scrubs inline DSN credentials (`scheme://user:pass@host`) and `Bearer <jwt/token>` strings inside messages and normalized exception traces, and `database` instrumentation logs parameterized SQL only (never bound parameter values). |
+| **Secret & Credential Leakage** | Passwords, Bearer/MCP agent tokens, session cookies, CSRF tokens, API keys, or DB DSN passwords logged in context arrays, `{placeholder}` messages, HTTP headers, or exception stack traces (and subsequently read by operators or AI agents via `log.list`). | `SecretRedactionProcessor` runs **before** `PsrLogMessageProcessor` (preventing `{key}` interpolation of plaintext secrets into `message`) and **strictly last** before every handler (scrubbing any custom `phrame.log_processor` additions). Recursively masks sensitive keys (`password`, `passwd`, `secret`, `token`, `api_key`, `apikey`, `authorization`, `cookie`, `set-cookie`, `private_key`, `dsn`, `passphrase`, `csrf`, `session_id` — preserving safe metadata keys `token_id`, `token_prefix`, mirroring `DatabaseAuditLogger`), scrubs inline DSN credentials (`scheme://user:pass@host`) and `Bearer <jwt/token>` strings inside messages and normalized exception traces, and `database` instrumentation logs parameterized SQL only (never bound parameter values). |
 | **Log Injection & Terminal Escape Spoofing** | Attacker-controlled HTTP headers, paths, or form input containing `\r\n` or ANSI escape codes forge fake log lines or manipulate operator terminals. | `CanonicalJsonLineFormatter` strictly JSON-encodes all control characters; `SafeLineFormatter` escapes `\r`, `\n`, and strips/escapes `\x1b[...` ANSI sequences. |
 | **Stdio MCP Protocol Corruption** | Any log line written to `stdout` breaks `bin/phrame-mcp` JSON-RPC framing or `bin/phrame --json` CLI output. | `stdout` is explicitly rejected in `LoggingConfig`; built-in console sink targets `php://stderr` exclusively; covered by automated Stdio MCP integration tests. |
 | **Log Storm / Disk Exhaustion / SQLite Lock Contention** | Unhandled error loop fills disk or deadlocks SQLite with `SQLITE_BUSY` on every request. | `file` sink rotates daily with `PHRAME_LOG_MAX_FILES` cap; entries bounded to 32 KiB / depth 8 / 25 stack frames; `db` sink is opt-in, defaults to `warning`+, enforces hard `max_rows` ring-buffer pruning, uses a re-entrancy lock, and trips a per-request circuit breaker falling back to `stderr`. |
@@ -598,23 +601,24 @@ Both follow PhrameCMS's deny-by-default policy (`PolicyEnforcerInterface`); wild
 ## 7. Implementation Wave Plan
 
 ### Wave 0 — Core Contracts (`PhrameCMS/core`)
+- [ ] Add `"psr/log": "^3.0"` to `phramecms/core`'s `composer.json` (`require`).
 - [ ] Add `LoggerChannelFactoryInterface`, `LogContextStoreInterface`, `AmbientLogContextStore`, and `NullLoggerChannelFactory`.
 - [ ] Bind default `LogContextStoreInterface`, `LoggerChannelFactoryInterface`, and `Psr\Log\LoggerInterface` (`'app'`) in `Kernel::boot()`.
-- [ ] Add optional `?LoggerChannelFactoryInterface` and `?LogContextStoreInterface` to `OperationBus` for scoped context propagation and unhandled runtime exception logging.
+- [ ] Add optional `?LoggerChannelFactoryInterface` and `?LogContextStoreInterface` to `OperationBus` for scoped context propagation, unhandled runtime exception logging (`error`), and `debug`-level classification of `AuthorizationException`/`ValidationException` across all steps (including step 6).
 - [ ] Achieve 100% PHPStan, CS, PHPUnit, and Infection coverage compliance on new core contracts.
 
 ### Wave 1 — Logging Module Core (`PhrameCMS/logging`)
 - [ ] Create `PhrameCMS/logging` repository (`monolog/monolog: ^3.8`, `extra.phramecms.modules`).
 - [ ] Implement `LoggingConfig`, `LoggingModule`, `MonologChannelFactory`, `LogHandlerProviderInterface` (`phrame.log_handler`), and `LogProcessorProviderInterface` (`phrame.log_processor`).
-- [ ] Implement `AmbientContextProcessor`, mandatory last-stage `SecretRedactionProcessor`, `CanonicalJsonLineFormatter`, and `SafeLineFormatter`.
-- [ ] Implement built-in sinks: `stderr`, rotating JSONL `file`, `syslog`, opt-in `db` (`DatabaseLogHandler` + `LoggingSchemaInstaller` + re-entrancy & circuit breaker), and optional `FingersCrossedHandler` wrapper.
+- [ ] Implement `AmbientContextProcessor`, pre-interpolation & final-stage `SecretRedactionProcessor`, `CanonicalJsonLineFormatter`, and `SafeLineFormatter`.
+- [ ] Implement built-in sinks: `stderr`, rotating JSONL `file`, `syslog`, opt-in `db` (`DatabaseLogHandler` + `LoggingSchemaInstaller` + ascending Monolog `level_rank` + re-entrancy & circuit breaker), and optional `FingersCrossedHandler` wrapper.
 - [ ] Implement `PhpErrorHandler` (error, deprecation, fatal shutdown bridge) and optional `logging.settings` `ConfigSchemaProviderInterface` runtime override loader.
-- [ ] Full unit, security (redaction/injection/circuit-breaker/symlink), and mutation test suite.
+- [ ] Full unit, security (redaction/interpolation/injection/circuit-breaker/symlink), and mutation test suite.
 
 ### Wave 2 — Cross-Module Instrumentation
-- [ ] `PhrameCMS/routing`: Add `LogContextMiddleware` and log unhandled 5xx exceptions (plus optional 4xx & debug timing) in `HttpKernel::handle()`.
+- [ ] `PhrameCMS/routing`: Wrap the full `HttpKernel::handle()` lifecycle in `$logContext->with(...)` (setting `route` after matching) and log unhandled 5xx exceptions (plus optional 4xx & debug timing).
 - [ ] `PhrameCMS/database`: Instrument connection/query failures and slow queries (`slow_query_threshold_ms`) with parameterized SQL only (never bound values).
-- [ ] `PhrameCMS/user`: Instrument failed password logins, failed token authentications (`token_prefix` only), rate-limit triggers, and one-time login redemptions.
+- [ ] `PhrameCMS/user`: Instrument failed password logins, failed token authentications (`token_prefix` only), one-time login link failures/redemptions, and rate-limit triggers (when present / future).
 - [ ] `PhrameCMS/mcp`: Scope `transport=mcp` + per-request `correlation_id`, log invalid JSON-RPC frames and unhandled tool/resource errors, and verify zero `stdout` contamination.
 - [ ] `PhrameCMS/cli`: Scope `transport=cli` + per-invocation `correlation_id` and log uncaught command exceptions.
 - [ ] `PhrameCMS/admin`: Register `log.read` and `log.admin` in `AccessControlCatalog`; log CSRF rejections and unhandled Admin/Twig errors.
