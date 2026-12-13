@@ -20,6 +20,7 @@ use PhrameCms\E2e\Tests\Support\E2eDatabaseConfig;
 use PhrameCms\E2e\Tests\Support\E2eHarness;
 use PhrameCms\Entity\EntityModule;
 use PhrameCms\Form\FormModule;
+use PhrameCms\Logging\LoggingModule;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\RoutingModule;
@@ -70,7 +71,7 @@ final class EcosystemE2eTest extends TestCase
         }
 
         // =========================================================================
-        // Scenario 1: Boot all 13 packages (Core + 12 modules) & verify CLI discovery
+        // Scenario 1: Boot all 14 packages (Core + 13 modules) & verify CLI discovery
         // =========================================================================
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;
@@ -100,7 +101,8 @@ final class EcosystemE2eTest extends TestCase
             static fn(object $module): string => $module::class,
             $harness->kernel->modules(),
         );
-        self::assertCount(12, $bootedModuleClasses);
+        self::assertCount(13, $bootedModuleClasses);
+        self::assertContains(LoggingModule::class, $bootedModuleClasses);
         self::assertContains(DatabaseModule::class, $bootedModuleClasses);
         self::assertContains(ConfigModule::class, $bootedModuleClasses);
         self::assertContains(RoutingModule::class, $bootedModuleClasses);
@@ -117,7 +119,7 @@ final class EcosystemE2eTest extends TestCase
         $modulesCli = $harness->cliRun(['phrame', 'modules:list', '--json']);
         self::assertSame(ExitCode::Ok, $modulesCli['exitCode']);
         $moduleEntries = E2eHarness::requireMapList($modulesCli['json'], 'modules:list json');
-        self::assertCount(12, $moduleEntries);
+        self::assertCount(13, $moduleEntries);
 
         $opListCli = $harness->cliRun(['phrame', 'op:list', '--json']);
         self::assertSame(ExitCode::Ok, $opListCli['exitCode']);
@@ -127,10 +129,14 @@ final class EcosystemE2eTest extends TestCase
         self::assertContains('config.rollback', $cliOpNames);
         self::assertContains('agent_token.create', $cliOpNames);
         self::assertContains('proposal.create', $cliOpNames);
+        self::assertContains('log.list', $cliOpNames);
+        self::assertContains('log.prune', $cliOpNames);
         self::assertContains('entity.create', $harness->registeredOperationNames());
         self::assertContains('config.rollback', $harness->registeredOperationNames());
         self::assertContains('agent_token.create', $harness->registeredOperationNames());
         self::assertContains('proposal.create', $harness->registeredOperationNames());
+        self::assertContains('log.list', $harness->registeredOperationNames());
+        self::assertContains('log.prune', $harness->registeredOperationNames());
 
         // =========================================================================
         // Scenario 2: AI Agent RBAC & Scoping (Admin role + draft-writer token)

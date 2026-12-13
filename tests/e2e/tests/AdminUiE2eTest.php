@@ -23,6 +23,7 @@ use PhrameCms\Entity\Contract\EntityRepositoryInterface;
 use PhrameCms\Entity\EntityModule;
 use PhrameCms\Entity\Url\EntityUrlResolver;
 use PhrameCms\Form\FormModule;
+use PhrameCms\Logging\LoggingModule;
 use PhrameCms\Mcp\McpModule;
 use PhrameCms\Proposal\ProposalModule;
 use PhrameCms\Routing\Middleware\SecurityHeadersMiddleware;
@@ -73,7 +74,7 @@ final class AdminUiE2eTest extends TestCase
             $this->externalDsn = $dsn;
         }
 
-        // 1. Boot AdminModule alongside all 11 other official modules (13 phramecms/* packages).
+        // 1. Boot AdminModule alongside all 12 other official modules (14 phramecms/* packages).
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;
         self::assertTrue($harness->kernel->isBooted());
@@ -89,7 +90,8 @@ final class AdminUiE2eTest extends TestCase
             static fn(object $module): string => $module::class,
             $harness->kernel->modules(),
         );
-        self::assertCount(12, $bootedModuleClasses);
+        self::assertCount(13, $bootedModuleClasses);
+        self::assertContains(LoggingModule::class, $bootedModuleClasses);
         self::assertContains(DatabaseModule::class, $bootedModuleClasses);
         self::assertContains(ConfigModule::class, $bootedModuleClasses);
         self::assertContains(RoutingModule::class, $bootedModuleClasses);
