@@ -54,7 +54,7 @@ interface ModuleInterface
 }
 ```
 
-### Topological Resolution & Two-Phase Boot
+### Topological Resolution & Multi-Phase Boot
 
 When `new PhrameCms\Core\Kernel($modules)` is constructed, `PhrameCms\Core\Module\ModuleResolver::resolve()` orders all modules using **Kahn's algorithm with a `SplMinHeap`** keyed by registration index:
 
@@ -64,10 +64,11 @@ When `new PhrameCms\Core\Kernel($modules)` is constructed, `PhrameCms\Core\Modul
 - Unregistered dependencies throw `PhrameCms\Core\Exception\MissingDependencyException`.
 - Cycles throw `PhrameCms\Core\Exception\CircularDependencyException` containing the exact cycle path.
 
-`Kernel::boot()` then runs an idempotent two-phase lifecycle (re-entrant `boot()` calls throw `CoreException`; calling `boot()` again after completion is a safe no-op):
+`Kernel::boot()` then runs an idempotent multi-phase lifecycle (re-entrant `boot()` calls throw `CoreException`; calling `boot()` again after completion is a safe no-op):
 
-1. **Register phase**: Core registers built-in services (`Kernel`, `ClockInterface`, `ListenerProviderInterface`, `EventDispatcherInterface`, `SchemaValidatorInterface`, `IdempotencyStoreInterface`, `AuditLoggerInterface`, `OperationRegistry`, `OperationBus`, plus a dev-only `AllowAllPolicyEnforcer` only when `phramecms/user` is not installed). Then `$module->register($builder)` runs for each module in topological order.
-2. **Build & Boot phase**: `$builder->build()` produces an immutable `PhrameCms\Core\Container\Container` (implementing `PhrameCms\Core\Contract\TaggedContainerInterface`), and `$module->boot($container)` runs for each module in topological order.
+1. **Register phase**: Core registers `Kernel` plus built-in fallback defaults at `ContainerBuilderInterface::PRIORITY_FALLBACK` (`-1000`) for `ClockInterface`, `ListenerProviderInterface`, `EventDispatcherInterface`, `SchemaValidatorInterface`, `IdempotencyStoreInterface`, `AuditLoggerInterface`, `LogContextStoreInterface`, `LoggerChannelFactoryInterface`, `LoggerInterface`, `OperationRegistry`, and `OperationBus` (`PolicyEnforcerInterface` is intentionally left unbound so authorization fails closed unless a module registers one). Then `$module->register($builder)` runs for each module in topological order.
+2. **Alter phase (optional)**: For every module implementing `PhrameCms\Core\Contract\ContainerAlterModuleInterface` (an opt-in extension of `ModuleInterface`), `$module->alter($builder)` runs in topological order after all `register()` calls have completed and before the container is built.
+3. **Build & Boot phase**: `$builder->build()` compiles bindings, priorities, tags, and decorators into an immutable `PhrameCms\Core\Container\Container` (implementing `PhrameCms\Core\Contract\TaggedContainerInterface`), and `$module->boot($container)` runs for each module in topological order.
 
 Official module names for `dependencies()`:
 
@@ -89,17 +90,21 @@ Official module names for `dependencies()`:
 
 ### DI Container Ergonomics: `autowire()`, `getTyped()`, `taggedAs()`
 
-`PhrameCms\Core\Contract\ContainerBuilderInterface` provides five registration primitives:
+`PhrameCms\Core\Contract\ContainerBuilderInterface` provides registration, override, decoration, and inspection primitives:
 
-- `singleton(string $id, callable|string $factory, array $tags = []): void` — shared service (closure receives `Container`, or zero-arg class-string).
-- `factory(string $id, callable|string $factory, array $tags = []): void` — new instance per `get()`.
-- `alias(string $alias, string $target): void` — maps an interface or alias ID to a target service ID.
+- Priority constants: `PRIORITY_FALLBACK = -1000` (core defaults), `PRIORITY_DEFAULT = 0` (standard module bindings), and `PRIORITY_OVERRIDE = 100` (explicit custom overrides). Higher priority always wins regardless of module registration order; equal-priority ties remain last-write-wins.
+- `singleton(string $id, callable|string $factory, array $tags = [], int $priority = self::PRIORITY_DEFAULT): void` — shared service (closure receives `Container`, or zero-arg class-string).
+- `factory(string $id, callable|string $factory, array $tags = [], int $priority = self::PRIORITY_DEFAULT): void` — new instance per `get()`.
+- `alias(string $alias, string $target, int $priority = self::PRIORITY_DEFAULT): void` — maps an interface or alias ID to a target service ID.
 - `tag(string $id, string $tag, int $priority = 0): void` — attaches a tag with explicit priority (higher priority resolves first; ties preserve registration order).
-- `autowire(string $class, array $tags = [], bool $shared = true): void` — registers a concrete `class-string` under its own FQCN and resolves constructor parameters via reflection:
+- `untag(string $id, string $tag): void` — removes a service ID from a tag (safe no-op if absent).
+- `autowire(string $class, array $tags = [], bool $shared = true, int $priority = self::PRIORITY_DEFAULT): void` — registers a concrete `class-string` under its own FQCN and resolves constructor parameters via reflection:
   1. Named non-builtin class/interface type present in the container (`$container->has($paramType)`) -> resolved from the container.
   2. Otherwise, if the parameter has a default value -> uses the default value.
   3. Otherwise, if the parameter is typed and nullable -> passes `null`.
   4. Otherwise -> throws `PhrameCms\Core\Exception\ContainerException`.
+- `decorate(string $id, callable $decorator, int $priority = self::PRIORITY_DEFAULT): void` — registers a chainable decorator receiving `($inner, $container)` (`mixed`, `TaggedContainerInterface`) compiled at `build()` time. Higher-priority decorators wrap outermost (execute first when called); ties wrap in registration order. Decorating an alias wraps **only that alias** (leaving sibling aliases and the underlying concrete service intact) and preserves the target's `shared` semantics. Decorating an unregistered service ID fails fast with `ContainerException` at `build()`.
+- `has(string $id): bool` — returns whether `$id` is registered as a definition or resolves through an acyclic alias chain to one.
 
 `PhrameCms\Core\Contract\TaggedContainerInterface` (extends `Psr\Container\ContainerInterface`) provides type-safe resolution helpers:
 
@@ -156,6 +161,70 @@ final readonly class CatalogModule implements ModuleInterface
     }
 }
 ```
+
+### Overriding, Decorating & Altering Services
+
+Modules never need to rely on fragile array ordering or add artificial hard `dependencies()` on optional modules (such as `UserModule`) just to replace or wrap a service:
+
+1. **Order-independent replacement (`priority: ContainerBuilderInterface::PRIORITY_OVERRIDE`):**
+   Pass `priority: ContainerBuilderInterface::PRIORITY_OVERRIDE` (`100`) to `singleton()`, `factory()`, `autowire()`, or `alias()`. Even if your module runs before `UserModule` or `LoggingModule`, their `PRIORITY_DEFAULT` (`0`) bindings will not overwrite your higher-priority binding — and it still works cleanly on sites where `UserModule` is not installed.
+
+   ```php
+   $builder->singleton(CustomAuditLogger::class, CustomAuditLogger::class);
+   $builder->alias(
+       AuditLoggerInterface::class,
+       CustomAuditLogger::class,
+       priority: ContainerBuilderInterface::PRIORITY_OVERRIDE,
+   );
+   ```
+
+2. **Wrapping without replacing storage (`$builder->decorate()`):**
+   When you want to augment whatever implementation wins for an interface — for example, forwarding audit records to an external SIEM while keeping `UserModule`'s `DatabaseAuditLogger` and `audit.list` (`AuditRepositoryInterface`) intact — use `decorate()`. Because alias decoration is scoped to the decorated alias, `AuditRepositoryInterface` continues resolving the unwrapped `DatabaseAuditLogger`:
+
+   ```php
+   $builder->decorate(
+       AuditLoggerInterface::class,
+       static fn(AuditLoggerInterface $inner, TaggedContainerInterface $container): AuditLoggerInterface =>
+           new SiemAuditLoggerDecorator(
+               inner: $inner,
+               client: $container->getTyped(SiemClient::class, SiemClient::class),
+           ),
+       priority: 0, // higher priority wraps outermost (runs first)
+   );
+   ```
+
+3. **Post-register inspection & tag alteration (`ContainerAlterModuleInterface`):**
+   Implement `PhrameCms\Core\Contract\ContainerAlterModuleInterface` (extending `ModuleInterface`) when you need to inspect the finalized registrations via `$builder->has(...)` (for conditional fallbacks or conditional decoration of optional modules) or remove a service from a tag via `$builder->untag(...)`:
+
+   ```php
+   use PhrameCms\Core\Contract\ContainerAlterModuleInterface;
+   use PhrameCms\Core\Contract\ContainerBuilderInterface;
+   use PhrameCms\Routing\HttpKernel;
+
+   final readonly class CustomSecurityModule implements ContainerAlterModuleInterface
+   {
+       public function name(): string { return 'acme.security'; }
+       public function dependencies(): array { return []; }
+       public function register(ContainerBuilderInterface $builder): void {}
+
+       public function alter(ContainerBuilderInterface $builder): void
+       {
+           // Conditionally decorate an optional service only if present
+           if ($builder->has(SomeOptionalServiceInterface::class)) {
+               $builder->decorate(
+                   SomeOptionalServiceInterface::class,
+                   static fn(SomeOptionalServiceInterface $inner): SomeOptionalServiceInterface =>
+                       new WrappingService($inner),
+               );
+           }
+
+           // Remove a tagged middleware registered by another module
+           $builder->untag(UnwantedMiddleware::class, HttpKernel::MIDDLEWARE_TAG);
+       }
+
+       public function boot(\Psr\Container\ContainerInterface $container): void {}
+   }
+   ```
 
 ---
 
