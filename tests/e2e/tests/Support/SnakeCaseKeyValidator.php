@@ -23,6 +23,8 @@ final class SnakeCaseKeyValidator
     /** @var list<string> */
     private const array SINGLE_SUBSCHEMA_KEYWORDS = [
         'additionalProperties',
+        'unevaluatedProperties',
+        'unevaluatedItems',
         'not',
         'if',
         'then',

@@ -163,11 +163,13 @@ final class JsonKeyCasingContractTest extends TestCase
         // 1. modules:list --json
         $modulesCli = $harness->cliRun(['phrame', 'modules:list', '--json']);
         self::assertSame(ExitCode::Ok, $modulesCli['exitCode']);
+        self::assertIsArray($modulesCli['json']);
         self::assertSame([], SnakeCaseKeyValidator::findPayloadViolations($modulesCli['json'], 'cli.modules:list'));
 
         // 2. op:list --json
         $opListCli = $harness->cliRun(['phrame', 'op:list', '--json']);
         self::assertSame(ExitCode::Ok, $opListCli['exitCode']);
+        self::assertIsArray($opListCli['json']);
         self::assertSame([], SnakeCaseKeyValidator::findPayloadViolations($opListCli['json'], 'cli.op:list'));
 
         // 3. op:describe --json (envelope keys + embedded JSON Schemas)
@@ -222,6 +224,7 @@ final class JsonKeyCasingContractTest extends TestCase
             '--json',
         ]);
         self::assertSame(ExitCode::Ok, $configSetCli['exitCode']);
+        self::assertIsArray($configSetCli['json']);
         self::assertSame(
             [],
             SnakeCaseKeyValidator::findPayloadViolations(
@@ -314,6 +317,7 @@ final class JsonKeyCasingContractTest extends TestCase
         // 9. log:tail --json
         $logTailCli = $harness->cliRun(['phrame', 'log:tail', '--json']);
         self::assertSame(ExitCode::Ok, $logTailCli['exitCode']);
+        self::assertIsArray($logTailCli['json']);
         self::assertSame([], SnakeCaseKeyValidator::findPayloadViolations($logTailCli['json'], 'cli.log:tail'));
     }
 
@@ -371,9 +375,10 @@ final class JsonKeyCasingContractTest extends TestCase
             $adminToken,
             'err-unknown-tool',
         );
+        $mcpUnknownToolError = E2eHarness::requireStringMap($mcpUnknownTool['error'] ?? null, 'unknown tool rpc error');
         self::assertSame(
             [],
-            SnakeCaseKeyValidator::findPayloadViolations($mcpUnknownTool['error'] ?? null, 'mcp.rpc_error.unknown_tool'),
+            SnakeCaseKeyValidator::findPayloadViolations($mcpUnknownToolError, 'mcp.rpc_error.unknown_tool'),
         );
 
         $mcpDeniedResource = $harness->mcpRequest(
@@ -382,9 +387,10 @@ final class JsonKeyCasingContractTest extends TestCase
             $limitedToken,
             'err-denied-resource',
         );
+        $mcpDeniedResourceError = E2eHarness::requireStringMap($mcpDeniedResource['error'] ?? null, 'denied resource rpc error');
         self::assertSame(
             [],
-            SnakeCaseKeyValidator::findPayloadViolations($mcpDeniedResource['error'] ?? null, 'mcp.rpc_error.denied_resource'),
+            SnakeCaseKeyValidator::findPayloadViolations($mcpDeniedResourceError, 'mcp.rpc_error.denied_resource'),
         );
 
         // 5. MCP success payloads with freeform user `json` field containing camelCase keys
