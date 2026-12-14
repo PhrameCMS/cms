@@ -517,10 +517,10 @@ final class EcosystemE2eTest extends TestCase
         $latestRevAttrs = E2eHarness::requireStringMap($revisionItems[0]['attributes'] ?? null, 'latest revision');
         $initialRevAttrs = E2eHarness::requireStringMap($revisionItems[1]['attributes'] ?? null, 'initial revision');
         self::assertSame('published', $latestRevAttrs['state']);
-        self::assertSame('Approved by editorial admin', $latestRevAttrs['logMessage']);
+        self::assertSame('Approved by editorial admin', $latestRevAttrs['log_message']);
         self::assertSame('draft', $initialRevAttrs['state']);
-        self::assertSame('Initial AI draft', $initialRevAttrs['logMessage']);
-        self::assertSame($draftWriterTokenId, $initialRevAttrs['actorId']);
+        self::assertSame('Initial AI draft', $initialRevAttrs['log_message']);
+        self::assertSame($draftWriterTokenId, $initialRevAttrs['actor_id']);
 
         // =========================================================================
         // Scenario 5: Config Export / Diff / Rollback & Immutable Audit Trail

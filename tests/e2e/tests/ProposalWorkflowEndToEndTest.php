@@ -217,7 +217,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         self::assertSame(0, $pendingBeforeValid['total'] ?? null);
 
         // 4. Agent calling `proposal.create` over MCP for `config.set` on `admin.settings` succeeds,
-        // returns canonical diff + beforeHash, and appears in `phrame://proposals/pending`.
+        // returns canonical diff + before_hash, and appears in `phrame://proposals/pending`.
         $createProposalRes = $harness->mcpCallTool(
             toolName: 'proposal.create',
             arguments: [
@@ -248,14 +248,14 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         self::assertSame('pending', $createdProposal['status'] ?? null);
         self::assertSame('config.set', $createdProposal['operation'] ?? null);
         self::assertSame('admin.settings', $createdProposal['target'] ?? null);
-        self::assertSame($initialAdminHash, $createdProposal['beforeHash'] ?? null);
+        self::assertSame($initialAdminHash, $createdProposal['before_hash'] ?? null);
         self::assertSame($initialAdminHash, $createPayload['before_hash'] ?? null);
-        self::assertIsString($createdProposal['afterHash'] ?? null);
-        self::assertNotSame('', $createdProposal['afterHash']);
-        self::assertNotSame($initialAdminHash, $createdProposal['afterHash']);
-        self::assertSame($actors['agentTokenId'], $createdProposal['proposedBy'] ?? null);
-        self::assertSame('agent', $createdProposal['proposedByType'] ?? null);
-        self::assertSame($actors['humanUserId'], $createdProposal['onBehalfOf'] ?? null);
+        self::assertIsString($createdProposal['after_hash'] ?? null);
+        self::assertNotSame('', $createdProposal['after_hash']);
+        self::assertNotSame($initialAdminHash, $createdProposal['after_hash']);
+        self::assertSame($actors['agentTokenId'], $createdProposal['proposed_by'] ?? null);
+        self::assertSame('agent', $createdProposal['proposed_by_type'] ?? null);
+        self::assertSame($actors['humanUserId'], $createdProposal['on_behalf_of'] ?? null);
 
         $proposalDiff = E2eHarness::requireStringMap($createdProposal['diff'] ?? null, 'proposal canonical diff');
         self::assertSame([], $proposalDiff['created'] ?? null);
@@ -285,7 +285,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         self::assertCount(1, $pendingItems);
         self::assertSame($proposalId, $pendingItems[0]['id'] ?? null);
         self::assertSame('pending', $pendingItems[0]['status'] ?? null);
-        self::assertSame($initialAdminHash, $pendingItems[0]['beforeHash'] ?? null);
+        self::assertSame($initialAdminHash, $pendingItems[0]['before_hash'] ?? null);
         self::assertSame($proposalDiff, $pendingItems[0]['diff'] ?? null);
 
         // 5. Agent attempting to self-approve via `proposal.approve` is denied.
@@ -359,7 +359,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         self::assertSame('default', $liveAfterApproveData['theme'] ?? null);
         $afterApproveHash = $liveAfterApprove['hash'];
         self::assertIsString($afterApproveHash);
-        self::assertSame($createdProposal['afterHash'], $afterApproveHash);
+        self::assertSame($createdProposal['after_hash'], $afterApproveHash);
 
         $dashboardAfterApprove = $harness->adminRequest('GET', '/admin', $sessionCookie);
         self::assertSame(200, $dashboardAfterApprove->getStatusCode());
@@ -378,9 +378,9 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         ));
         $approvedProposal = E2eHarness::requireStringMap($approvedProposalResult->data['proposal'] ?? null, 'approved proposal');
         self::assertSame('approved', $approvedProposal['status'] ?? null);
-        self::assertSame($actors['humanUserId'], $approvedProposal['reviewedBy'] ?? null);
-        self::assertSame('Approved after verifying canonical diff in Admin UI.', $approvedProposal['reviewNote'] ?? null);
-        $appliedCorrelationId = $approvedProposal['appliedCorrelationId'] ?? null;
+        self::assertSame($actors['humanUserId'], $approvedProposal['reviewed_by'] ?? null);
+        self::assertSame('Approved after verifying canonical diff in Admin UI.', $approvedProposal['review_note'] ?? null);
+        $appliedCorrelationId = $approvedProposal['applied_correlation_id'] ?? null;
         self::assertIsString($appliedCorrelationId);
         self::assertNotSame('', $appliedCorrelationId);
 
@@ -457,7 +457,7 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         $secondProposal = E2eHarness::requireStringMap($secondProposalData['proposal'] ?? null, 'second proposal');
         $secondProposalId = $secondProposal['id'] ?? null;
         self::assertIsString($secondProposalId);
-        $expectedStaleHash = $secondProposal['beforeHash'] ?? null;
+        $expectedStaleHash = $secondProposal['before_hash'] ?? null;
         self::assertSame($afterApproveHash, $expectedStaleHash);
 
         // Human directly edits admin.settings before reviewing the second proposal.
@@ -623,10 +623,10 @@ final class ProposalWorkflowEndToEndTest extends TestCase
         self::assertCount(1, $recentItems);
         self::assertSame($proposalId, $recentItems[0]['id'] ?? null);
         self::assertSame('rejected', $recentItems[0]['status'] ?? null);
-        self::assertSame($actors['humanUserId'], $recentItems[0]['reviewedBy'] ?? null);
-        self::assertSame($reviewNote, $recentItems[0]['reviewNote'] ?? null);
-        self::assertSame($actors['agentTokenId'], $recentItems[0]['proposedBy'] ?? null);
-        self::assertSame($actors['humanUserId'], $recentItems[0]['onBehalfOf'] ?? null);
+        self::assertSame($actors['humanUserId'], $recentItems[0]['reviewed_by'] ?? null);
+        self::assertSame($reviewNote, $recentItems[0]['review_note'] ?? null);
+        self::assertSame($actors['agentTokenId'], $recentItems[0]['proposed_by'] ?? null);
+        self::assertSame($actors['humanUserId'], $recentItems[0]['on_behalf_of'] ?? null);
 
         // Verify rejection was immutably audited.
         $foundRejectAudit = false;

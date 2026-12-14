@@ -413,14 +413,14 @@ final class AdminUiE2eTest extends TestCase
         $agentRevision = E2eHarness::requireStringMap($revisionItems[1]['attributes'] ?? null, 'agent revision');
 
         self::assertSame('published', $humanRevision['state']);
-        self::assertSame('human', $humanRevision['actorType']);
-        self::assertSame($humanUserId, $humanRevision['actorId']);
-        self::assertSame('Published by human editor in Admin UI', $humanRevision['logMessage']);
+        self::assertSame('human', $humanRevision['actor_type']);
+        self::assertSame($humanUserId, $humanRevision['actor_id']);
+        self::assertSame('Published by human editor in Admin UI', $humanRevision['log_message']);
 
         self::assertSame('draft', $agentRevision['state']);
-        self::assertSame('agent', $agentRevision['actorType']);
-        self::assertSame($draftWriterTokenId, $agentRevision['actorId']);
-        self::assertSame('Initial AI draft via MCP', $agentRevision['logMessage']);
+        self::assertSame('agent', $agentRevision['actor_type']);
+        self::assertSame($draftWriterTokenId, $agentRevision['actor_id']);
+        self::assertSame('Initial AI draft via MCP', $agentRevision['log_message']);
 
         // 10. Verify both agent and human actions in immutable audit trail (Admin UI + MCP resource) with zero leaked secrets.
         $auditUiResp = $harness->adminRequest('GET', '/admin/audit', $sessionCookie);
