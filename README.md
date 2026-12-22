@@ -10,7 +10,7 @@
 
 Composer **metapackage** (`"type": "metapackage"`) and ecosystem architecture documentation for **PhrameCMS** — an AI-first, API-native, micro-kernel modular PHP 8.5 CMS.
 
-Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of 13 official PhrameCMS modules (`logging`, `database`, `config`, `routing`, `entity`, `user`, `theme`, `form`, `api`, `mcp`, `cli`, `admin`, `proposal`) with compatible version constraints.
+Installing `phramecms/cms` pulls in `phramecms/core` together with the curated set of official PhrameCMS modules (see [Included Modules](#included-modules) below) with compatible version constraints.
 
 ## What Lives Here
 
