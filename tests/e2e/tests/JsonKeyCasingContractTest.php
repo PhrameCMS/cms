@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
 /**
- * Permanent cross-module JSON key-casing contract test across all 13 official
+ * Permanent cross-module JSON key-casing contract test across all official
  * PhrameCMS modules (`phramecms/cms` E2E CI).
  *
  * Enforces that every PhrameCMS-owned JSON wire key matches `/\A[a-z][a-z0-9_]*\z/`

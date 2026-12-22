@@ -1,6 +1,6 @@
 # PhrameCMS — Custom Module Extension Specification
 
-This document is the authoritative specification for authoring, packaging, securing, and testing custom modules in **PhrameCMS**. Every interface, constant, method signature, and invariant below reflects the merged contracts across `phramecms/core`, all 13 official modules (`logging`, `database`, `config`, `routing`, `user`, `entity`, `theme`, `form`, `proposal`, `api`, `mcp`, `cli`, `admin`), and `phramecms/skeleton`.
+This document is the authoritative specification for authoring, packaging, securing, and testing custom modules in **PhrameCMS**. Every interface, constant, method signature, and invariant below reflects the merged contracts across `phramecms/core`, all official modules (see [Architecture Overview](architecture.md)), and `phramecms/skeleton`.
 
 ---
 
@@ -228,9 +228,9 @@ Modules never need to rely on fragile array ordering or add artificial hard `dep
 
 ---
 
-## 3. Authoritative Service Tag Reference (All 20 Tags)
+## 3. Authoritative Service Tag Reference
 
-All 20 official service tags are discovered automatically by their owning module during container construction or boot.
+All official service tags are discovered automatically by their owning module during container construction or boot.
 
 | # | Tag String | Constant | Interface FQCN | Package |
 | :-: | :--- | :--- | :--- | :--- |
@@ -1175,4 +1175,4 @@ final class CatalogModuleTest extends TestCase
 }
 ```
 
-Inside a `phramecms/skeleton` project, you can boot the complete 12-module stack (including `config/modules.php` discovery, `ThemeModule`, `FormModule`, `AdminModule`, `EntityModule`, `ProposalModule`, and `CliApplication`) directly via `AppBootstrap::boot(new AppConfig(projectRoot: $tempDir, dsn: 'memory://', configSyncDir: $tempDir . '/config/sync', debug: false, discoverComposerModules: false))`.
+Inside a `phramecms/skeleton` project, you can boot the complete official module stack (including `config/modules.php` discovery, `ThemeModule`, `FormModule`, `AdminModule`, `EntityModule`, `ProposalModule`, and `CliApplication`) directly via `AppBootstrap::boot(new AppConfig(projectRoot: $tempDir, dsn: 'memory://', configSyncDir: $tempDir . '/config/sync', debug: false, discoverComposerModules: false))`.

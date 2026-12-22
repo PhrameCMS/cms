@@ -19,7 +19,7 @@ Wave 3: api (-> core, routing, entity, config, opt user)
         mcp (-> core, opt user, opt routing)
         cli (-> core)
         admin (-> core, routing, user, entity, config, theme, form, opt proposal)
-Wave 4: cms (Composer metapackage pinning core + all 13 official modules) + starter project (`phramecms/skeleton`) / E2E suite
+Wave 4: cms (Composer metapackage pinning core + all official modules) + starter project (`phramecms/skeleton`) / E2E suite
 ```
 
 ## 3. Centralized Operation Pipeline (Core)

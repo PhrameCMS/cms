@@ -74,7 +74,7 @@ final class AdminUiE2eTest extends TestCase
             $this->externalDsn = $dsn;
         }
 
-        // 1. Boot AdminModule alongside all 12 other official modules (14 phramecms/* packages).
+        // 1. Boot AdminModule alongside all other official modules.
         $harness = new E2eHarness($dsn);
         $this->activeHarness = $harness;
         self::assertTrue($harness->kernel->isBooted());
